@@ -19,6 +19,7 @@ import PollDetailPage from './pages/PollDetailPage';
 import CounselPage from './pages/CounselPage';
 import CheckInLinkPage from './pages/CheckInLinkPage';
 import RelationsPage from './pages/RelationsPage';
+import InvitesPage from './pages/InvitesPage';
 import DutiesPage from './pages/DutiesPage';
 import AttendancePage from './pages/AttendancePage';
 import SeatingPage from './pages/SeatingPage';
@@ -70,6 +71,7 @@ export default function App() {
                 <Route path="/teacher/lessons/:lessonId/edit" element={<ProtectedRoute requireTeacher><LessonEditorPage key="edit" /></ProtectedRoute>} />
               </>
             )}
+            <Route path="/teacher/invites" element={<ProtectedRoute requireTeacher><InvitesPage /></ProtectedRoute>} />
             <Route path="/teacher/school" element={<ProtectedRoute requireTeacher><SchoolSettingsPage /></ProtectedRoute>} />
             <Route path="/teacher/classes" element={<ProtectedRoute requireTeacher><ClassesPage /></ProtectedRoute>} />
             <Route path="/teacher/classes/:classId" element={<ProtectedRoute requireTeacher><ClassDetailPage /></ProtectedRoute>} />

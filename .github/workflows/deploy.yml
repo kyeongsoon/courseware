@@ -26,6 +26,9 @@ jobs:
         with:
           node-version: 22
           cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            scripts/package-lock.json
 
       - name: Install
         run: npm ci
@@ -49,6 +52,16 @@ jobs:
         env:
           GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/sa.json
         run: npx firebase deploy --only hosting,firestore:rules --project "$FIREBASE_PROJECT" --non-interactive
+
+      # 한 교사용 → 여러 교사용 자료 이전 (몇 번 해도 안전). 서비스 계정에 'Cloud Datastore 사용자' 역할 필요
+      - name: Install script deps
+        working-directory: scripts
+        run: npm ci
+
+      - name: Migrate data (multi-teacher)
+        env:
+          GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/sa.json
+        run: node scripts/migrate.mjs
 
       - name: Remove key
         if: always()

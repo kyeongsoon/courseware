@@ -1,7 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { toKoreanMessage } from '../authErrors';
+import { CODE_KEY } from './ProfileSetupPage';
+import { normalizeCode } from '../invites';
 
 export default function LoginPage() {
   const { user, loginWithGoogle, loginWithId } = useAuth();
@@ -12,6 +14,12 @@ export default function LoginPage() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  // 초대 링크(/login?code=…)로 들어오면 코드를 기억해 두었다가 가입 화면에 채움
+  const invite = normalizeCode(new URLSearchParams(location.search).get('code') ?? '');
+  useEffect(() => {
+    if (!invite) return;
+    try { sessionStorage.setItem(CODE_KEY, invite); } catch { /* 없어도 됨 */ }
+  }, [invite]);
 
   if (user) return <Navigate to={from} replace />;
 
@@ -76,9 +84,11 @@ export default function LoginPage() {
         <p className="muted small">비밀번호를 잊었다면 선생님께 말씀해 주세요.</p>
 
         <div className="divider"><span>선생님</span></div>
+        {invite && <p className="info small">초대 코드 <b>{invite}</b>를 받았어요. Google 계정으로 로그인하면 바로 가입할 수 있어요.</p>}
         <button className="btn google" onClick={() => run(loginWithGoogle)} disabled={busy}>
-          Google 계정으로 로그인
+          Google 계정으로 로그인 · 가입
         </button>
+        <p className="muted small center-text">처음이면 초대 코드가 있어야 가입할 수 있어요.</p>
       </div>
     </div>
   );

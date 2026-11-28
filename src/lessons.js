@@ -12,7 +12,8 @@ import {
   where,
   writeBatch,
 } from 'firebase/firestore';
-import { db } from './firebase';
+import { auth, db } from './firebase';
+import { useAuth } from './contexts/AuthContext';
 
 /**
  * units/{unitId}     { title, order, teacherUid, createdAt }          단원
@@ -24,20 +25,23 @@ import { db } from './firebase';
 
 export const LIMITS = { unitTitle: 60, title: 100, summary: 300, body: 20000, links: 20 };
 
+// 교사: 내 단원만 / 학생: 모든 단원 제목 (차시는 자기 반에 공개된 것만 보이므로 제목 확인용)
 export function useUnits() {
   const [units, setUnits] = useState([]);
   const [loading, setLoading] = useState(true);
+  const { user, isTeacher } = useAuth();
+  const uid = user?.uid;
   useEffect(
-    () =>
+    () => uid &&
       onSnapshot(
-        query(collection(db, 'units'), orderBy('order')),
+        isTeacher ? query(collection(db, 'units'), where('teacherUid', '==', uid)) : query(collection(db, 'units'), orderBy('order')),
         (snap) => {
-          setUnits(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
+          setUnits(snap.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => (a.order ?? 0) - (b.order ?? 0)));
           setLoading(false);
         },
         () => setLoading(false),
       ),
-    [],
+    [uid, isTeacher],
   );
   return { units, loading };
 }
@@ -60,7 +64,7 @@ export function useLessons({ isTeacher, classId }) {
     }
     setLoading(true);
     const q = isTeacher
-      ? query(collection(db, 'lessons'))
+      ? query(collection(db, 'lessons'), where('teacherUid', '==', auth.currentUser?.uid ?? ''))
       : query(collection(db, 'lessons'), where('openClassIds', 'array-contains', classId));
     return onSnapshot(
       q,

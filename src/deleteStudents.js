@@ -1,6 +1,6 @@
-import { collection, deleteDoc, deleteField, doc, getDocs, query, serverTimestamp, updateDoc, where } from 'firebase/firestore';
+import { collection, deleteDoc, deleteField, doc, getDoc, getDocs, query, serverTimestamp, updateDoc, where } from 'firebase/firestore';
 import { httpsCallable } from 'firebase/functions';
-import { db, functions } from './firebase';
+import { auth, db, functions } from './firebase';
 
 /**
  * 교사가 학생 계정 삭제
@@ -20,24 +20,32 @@ async function deleteAll(q) {
   return snap.size;
 }
 
-// 여러 학생을 한 번에 지울 때 반복 조회를 줄이려고 공지·설문·자리표 목록은 한 번만 읽음
+// 여러 학생을 한 번에 지울 때 반복 조회를 줄이려고 내 반들의 공지·설문·자리표 등은 한 번만 읽음
+// (교사마다 자기 반 자료만 읽을 수 있어, 모든 조회를 내 반(classId)으로 좁힘)
 async function loadShared() {
-  const [notices, polls, seating, surveys] = await Promise.all([
-    getDocs(collection(db, 'notices')),
-    getDocs(collection(db, 'polls')),
-    getDocs(collection(db, 'seating')),
-    getDocs(collection(db, 'relSurveys')),
-  ]);
-  const responses = await getDocs(collection(db, 'relResponses'));
-  const duties = await getDocs(collection(db, 'dutyRounds'));
-  return { notices: notices.docs, polls: polls.docs, seating: seating.docs, surveys: surveys.docs, responses: responses.docs, duties: duties.docs };
+  const classIds = (await getDocs(query(collection(db, 'classes'), where('teacherUid', '==', auth.currentUser.uid)))).docs.map((d) => d.id);
+  const shared = { classIds, notices: [], polls: [], seating: [], surveys: [], responses: [], duties: [], notes: [] };
+  const per = async (name, key) => {
+    for (const c of classIds) shared[key].push(...(await getDocs(query(collection(db, name), where('classId', '==', c)))).docs);
+  };
+  await Promise.all([per('notices', 'notices'), per('polls', 'polls'), per('relSurveys', 'surveys'), per('relResponses', 'responses'), per('dutyRounds', 'duties'), per('relNotes', 'notes')]);
+  for (const c of classIds) {
+    const seat = await getDoc(doc(db, 'seating', c));
+    if (seat.exists()) shared.seating.push(seat);
+  }
+  return shared;
+}
+
+// 내 반들에서 그 학생 기록 지우기 (classId 와 학생으로 좁혀 조회)
+async function deleteInMyClasses(shared, name, field, uid) {
+  for (const c of shared.classIds) await deleteAll(query(collection(db, name), where('classId', '==', c), where(field, '==', uid)));
 }
 
 async function removeRecords(uid, shared) {
-  await deleteAll(query(collection(db, 'attendance'), where('uid', '==', uid)));
-  await deleteAll(query(collection(db, 'counsel'), where('studentUid', '==', uid)));
+  await deleteInMyClasses(shared, 'attendance', 'uid', uid);
+  await deleteInMyClasses(shared, 'counsel', 'studentUid', uid);
   // 교우관계: 그 학생의 응답과 관찰 기록, 조사 명단에서 이름 빼기
-  await deleteAll(query(collection(db, 'relResponses'), where('uid', '==', uid)));
+  await Promise.all(shared.responses.filter((r) => r.data().uid === uid).map((r) => deleteDoc(r.ref)));
   // 다른 학생 응답에서 그 학생을 고른 것·갈등으로 적은 것 빼기
   for (const r of shared.responses) {
     const d = (shared.resData ??= new Map()).get(r.id) ?? r.data();
@@ -52,7 +60,7 @@ async function removeRecords(uid, shared) {
     }
   }
   // 역할·청소: 체크 기록 지우고 배정표에서 빼기
-  await deleteAll(query(collection(db, 'dutyChecks'), where('uid', '==', uid)));
+  await deleteInMyClasses(shared, 'dutyChecks', 'uid', uid);
   for (const r of shared.duties) {
     const d = (shared.dutyData ??= new Map()).get(r.id) ?? r.data();
     shared.dutyData.set(r.id, d);
@@ -61,8 +69,7 @@ async function removeRecords(uid, shared) {
       await updateDoc(r.ref, { assign: d.assign });
     }
   }
-  await deleteAll(query(collection(db, 'relNotes'), where('a', '==', uid)));
-  await deleteAll(query(collection(db, 'relNotes'), where('b', '==', uid)));
+  await Promise.all(shared.notes.filter((n) => n.data().a === uid || n.data().b === uid).map((n) => deleteDoc(n.ref).catch(() => {})));
   for (const s of shared.surveys) {
     const d = (shared.surveyData ??= new Map()).get(s.id) ?? s.data();
     shared.surveyData.set(s.id, d);
@@ -79,13 +86,15 @@ async function removeRecords(uid, shared) {
   ]);
   // 자리표에서 그 학생 자리를 빈자리로
   for (const s of shared.seating) {
-    const data = s.data();
+    const data = (shared.seatData ??= new Map()).get(s.id) ?? s.data();
+    shared.seatData.set(s.id, data);
     const i = (data.cells ?? []).findIndex((c) => c?.uid === uid);
     if (i >= 0) {
       const cells = [...data.cells];
       cells[i] = null;
       data.cells = cells;
-      await updateDoc(s.ref, { cells, locked: (data.locked ?? []).filter((x) => x !== i) });
+      data.locked = (data.locked ?? []).filter((x) => x !== i);
+      await updateDoc(s.ref, { cells, locked: data.locked });
     }
   }
 }

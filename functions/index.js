@@ -35,6 +35,8 @@ export const deleteStudent = onCall({ region: 'asia-northeast3' }, async (reques
   const ref = db.doc(`users/${uid}`);
   const snap = await ref.get();
   if (snap.exists && snap.get('role') !== 'student') throw new HttpsError('permission-denied', '학생 계정만 삭제할 수 있습니다.');
+  // 교사마다 자기가 만든(관리하는) 학생만
+  if (snap.exists && snap.get('createdBy') !== callerUid) throw new HttpsError('permission-denied', '내 학생만 삭제할 수 있습니다.');
 
   try {
     await getAuth().deleteUser(uid);
@@ -62,6 +64,7 @@ export const resetStudentPassword = onCall({ region: 'asia-northeast3' }, async 
   const target = await targetRef.get();
   if (!target.exists) throw new HttpsError('not-found', '학생을 찾을 수 없습니다.');
   if (target.get('role') !== 'student') throw new HttpsError('permission-denied', '학생 계정만 초기화할 수 있습니다.');
+  if (target.get('createdBy') !== callerUid) throw new HttpsError('permission-denied', '내 학생만 초기화할 수 있습니다.');
 
   const newPassword = password || generatePassword();
   const auth = getAuth();

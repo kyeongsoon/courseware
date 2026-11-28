@@ -679,3 +679,6 @@ input[type='date'], input[type='month'], input[type='time'], input[type='number'
 .warn-text { color: var(--warn); font-weight: 600; }
 .duty-fair th, .duty-fair td { text-align: center; white-space: nowrap; }
 .duty-fair td:nth-child(2) { text-align: left; }
+.invite-made { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 12px 14px; margin: 10px 0; border: 1px solid #86efac; background: #f0fdf4; border-radius: 12px; }
+.invite-code { font-size: 1.6rem; font-weight: 800; letter-spacing: 0.08em; }
+.center-text { text-align: center; }
