@@ -156,3 +156,29 @@ export function diffNeisEvents(oldEvents, freshEvents) {
     toAdd: freshEvents.filter((e) => !oldKeys.has(eventKey(e))),
   };
 }
+
+// ── 급식 ──
+// "쌀밥 <br/>김치찌개 (5.6.9.13.)" → [{ name: '김치찌개', allergy: '5.6.9.13' }, …]
+export function parseDishes(text = '') {
+  return String(text)
+    .split(/<br\s*\/?>/i)
+    .map((line) => {
+      const t = line.trim();
+      const m = t.match(/\(?\s*([\d.\s]+)\s*\)?\s*$/);
+      const allergy = m && /\d/.test(m[1]) ? m[1].replace(/\s/g, '').replace(/^\.+|\.+$/g, '') : '';
+      const name = (allergy ? t.slice(0, m.index) : t).trim().replace(/[*#@]+$/, '').trim();
+      return { name, allergy };
+    })
+    .filter((d) => d.name);
+}
+
+// 그 날의 급식 → [{ kind: '중식', dishes, kcal }] (조식·중식·석식 순). 키가 없어도 하루치(최대 3개)는 받을 수 있음
+export async function fetchMeals(school, date) {
+  const rows = await call('mealServiceDietInfo', {
+    ATPT_OFCDC_SC_CODE: school.atptCode, SD_SCHUL_CODE: school.schoolCode, MLSV_YMD: String(date),
+  }, school.apiKey);
+  return rows
+    .map((r) => ({ kind: r.MMEAL_SC_NM ?? '급식', order: Number(r.MMEAL_SC_CODE) || 9, dishes: parseDishes(r.DDISH_NM), kcal: String(r.CAL_INFO ?? '').trim() }))
+    .sort((a, b) => a.order - b.order)
+    .map(({ order, ...m }) => m);
+}
