@@ -780,3 +780,11 @@ input[type='date'], input[type='month'], input[type='time'], input[type='number'
 .meet-card svg { vertical-align: -2px; }
 .meet-form { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; border: 1px solid var(--accent); border-radius: 12px; background: var(--primary-soft); }
 .meet-form svg { vertical-align: -3px; }
+
+/* 알림 배지 */
+.nav-badge { margin-left: auto; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; background: var(--error); color: #fff; font-size: 0.72rem; font-weight: 700; display: inline-grid; place-items: center; line-height: 1; }
+.nav-group-head .nav-badge { margin-left: 0; }
+.shell.collapsed .nav-item { position: relative; }
+.shell.collapsed .nav-badge { position: absolute; top: 4px; right: 8px; min-width: 16px; height: 16px; font-size: 0.65rem; padding: 0 4px; }
+.menu-btn { position: relative; }
+.menu-dot { position: absolute; top: 6px; right: 6px; width: 9px; height: 9px; border-radius: 50%; background: var(--error); box-shadow: 0 0 0 2px var(--bg); }

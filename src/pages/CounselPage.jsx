@@ -3,6 +3,7 @@ import { ArrowLeft, CalendarClock, HeartHandshake, Lock, MessageSquareText, Send
 import { useAuth } from '../contexts/AuthContext';
 import { useCurrentClass } from '../contexts/ClassContext';
 import ClassGate from '../components/ClassGate';
+import { markCounselSeen } from '../badges';
 import {
   ONLINE_STATUS, STATUS, TOPICS, answerCounsel, cancelCounsel, modeOf, needsTeacher, postMessage, requestCounsel,
   sendChat, setOnlineStatus, useCounsel, useMessages, useMyChat,
@@ -235,6 +236,10 @@ function StudentCounsel() {
     ...items.filter((c) => modeOf(c) === 'meet').map((c) => ({ key: c.id, kind: 'meet', c, at: c.createdAt })),
   ].sort((x, y) => ms(x.at) - ms(y.at));
   useEffect(() => { end.current?.scrollIntoView?.({ block: 'end' }); }, [timeline.length]);
+  // 상담 화면을 보고 있으면 새 답글 알림을 지움 (보는 중에 온 답글도)
+  const at = (t) => t?.toMillis?.() ?? 0; // 아직 서버 시각이 없는 글은 0 (매번 바뀌지 않게)
+  const latest = Math.max(0, ...timeline.map((x) => at(x.at)), ...items.map((c) => at(c.updatedAt)));
+  useEffect(() => { markCounselSeen(user.uid); }, [user.uid, latest]);
 
   const send = async (e) => {
     e.preventDefault();
