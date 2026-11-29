@@ -39,6 +39,7 @@ export default function ClassFeed() {
   const open = polls.filter((p) => !p.closed);
   const unanswered = useUnanswered(open, user?.uid, !isTeacher);
   const newCounsel = counsel.filter((c) => c.status === 'new').length;
+  const answered = counsel.filter((c) => c.mode === 'online' && c.status === 'answered').length;
 
   if (!classId) return null;
   return (
@@ -89,12 +90,14 @@ export default function ClassFeed() {
       <section className="panel">
         <div className="panel-head">
           <h2><HeartHandshake size={18} className="h-icon" /> 상담</h2>
-          <Link to="/counsel" className="more">{isTeacher ? '신청함' : '신청하기'} <ChevronRight size={16} /></Link>
+          <Link to="/counsel" className="more">{isTeacher ? '상담함' : '상담하기'} <ChevronRight size={16} /></Link>
         </div>
         {isTeacher ? (
-          <p className={newCounsel ? 'info' : 'muted small'}>{newCounsel ? `확인 전 상담 신청 ${newCounsel}건이 있어요.` : '확인 전 상담 신청이 없어요.'}</p>
+          <p className={newCounsel ? 'info' : 'muted small'}>{newCounsel ? `확인할 상담 ${newCounsel}건이 있어요. (새 대면 신청·새 글)` : '확인할 상담이 없어요.'}</p>
+        ) : answered ? (
+          <p className="info">선생님 답글이 온 상담이 {answered}개 있어요.</p>
         ) : (
-          <p className="muted small">선생님께 하고 싶은 이야기가 있으면 언제든 신청하세요. 선생님만 볼 수 있어요.</p>
+          <p className="muted small">선생님께 하고 싶은 이야기가 있으면 글로 묻거나 대면 상담을 신청하세요. 선생님만 볼 수 있어요.</p>
         )}
       </section>
     </div>

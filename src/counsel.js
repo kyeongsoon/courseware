@@ -1,14 +1,23 @@
 import { useEffect, useState } from 'react';
-import { addDoc, collection, deleteDoc, doc, onSnapshot, query, serverTimestamp, updateDoc, where } from 'firebase/firestore';
+import { addDoc, collection, deleteDoc, doc, getDocs, onSnapshot, orderBy, query, serverTimestamp, updateDoc, where, writeBatch } from 'firebase/firestore';
 import { db } from './firebase';
 import { tsMillis } from './util/dates';
 
 /**
  * counsel/{id}  { classId, studentUid, name, studentId, topic, message, preferredTime,
- *                 status: 'new'|'scheduled'|'done', reply, createdAt, updatedAt }
+ *                 mode: 'meet'(대면 상담 신청, 예전 자료는 mode 없음) | 'online'(글 상담),
+ *                 title(글 상담 제목), status, reply(대면 상담 답변), replied(선생님이 한 번이라도 답함),
+ *                 lastBy: 'student'|'teacher', lastAt, createdAt, updatedAt }
+ *   대면: status 'new'(확인 전) → 'scheduled'(상담 예정) → 'done'(상담 완료)
+ *   글:   status 'new'(답변 기다림) ↔ 'answered'(답변함), 'done'(마침)
+ * counsel/{id}/messages/{mid}  { by: 'student'|'teacher', uid, text, at } — 글 상담의 이어지는 글·답글
  */
 export const TOPICS = ['학교생활', '친구관계', '진로·진학', '학습', '가정', '기타'];
 export const STATUS = { new: '확인 전', scheduled: '상담 예정', done: '상담 완료' };
+export const ONLINE_STATUS = { new: '답변 기다림', answered: '답변함', done: '마침' };
+export const modeOf = (c) => c.mode ?? 'meet';
+// 선생님이 봐야 할 것: 확인 전 대면 신청, 학생이 새로 글을 쓴 글 상담
+export const needsTeacher = (c) => c.status === 'new';
 
 // 교사: 반 전체 / 학생: 내 신청만
 export function useCounsel({ isTeacher, classId, uid }) {
@@ -40,6 +49,7 @@ export function requestCounsel({ classId, uid, profile, topic, message, preferre
     studentUid: uid,
     name: profile.displayName ?? '',
     studentId: profile.studentId ?? '',
+    mode: 'meet',
     topic,
     message: message.trim(),
     preferredTime: preferredTime.trim(),
@@ -49,7 +59,43 @@ export function requestCounsel({ classId, uid, profile, topic, message, preferre
   });
 }
 
+// 글 상담 시작: 제목 + 첫 글
+export function startOnline({ classId, uid, profile, topic, title, message }) {
+  return addDoc(collection(db, 'counsel'), {
+    classId, studentUid: uid, name: profile.displayName ?? '', studentId: profile.studentId ?? '',
+    mode: 'online', topic, title: title.trim().slice(0, 60), message: message.trim(), preferredTime: '',
+    status: 'new', reply: '', lastBy: 'student', lastAt: serverTimestamp(), createdAt: serverTimestamp(),
+  });
+}
+
+export function useMessages(counselId) {
+  const [list, setList] = useState([]);
+  useEffect(() => {
+    if (!counselId) return setList([]);
+    return onSnapshot(query(collection(db, 'counsel', counselId, 'messages'), orderBy('at')),
+      (s) => setList(s.docs.map((d) => ({ id: d.id, ...d.data({ serverTimestamps: 'estimate' }) }))), () => setList([]));
+  }, [counselId]);
+  return list;
+}
+
+// 글 상담에 글 남기기 (학생: 이어서 묻기 / 교사: 답글). 글과 상담 상태를 한 번에 바꿈
+export async function postMessage(item, { by, uid, text }) {
+  const batch = writeBatch(db);
+  batch.set(doc(collection(db, 'counsel', item.id, 'messages')), { by, uid, text: text.trim().slice(0, 2000), at: serverTimestamp() });
+  batch.update(doc(db, 'counsel', item.id), by === 'teacher'
+    ? { status: 'answered', replied: true, lastBy: 'teacher', lastAt: serverTimestamp(), updatedAt: serverTimestamp() }
+    : { status: 'new', lastBy: 'student', lastAt: serverTimestamp() });
+  await batch.commit();
+}
+
+export const setOnlineStatus = (id, status) => updateDoc(doc(db, 'counsel', id), { status, updatedAt: serverTimestamp() });
+
 export const answerCounsel = (id, { status, reply }) =>
   updateDoc(doc(db, 'counsel', id), { status, reply: reply.trim(), updatedAt: serverTimestamp() });
 
-export const cancelCounsel = (id) => deleteDoc(doc(db, 'counsel', id));
+// 상담 지우기: 글 상담의 이어진 글까지
+export async function cancelCounsel(id) {
+  const msgs = await getDocs(collection(db, 'counsel', id, 'messages'));
+  await Promise.all(msgs.docs.map((d) => deleteDoc(d.ref)));
+  await deleteDoc(doc(db, 'counsel', id));
+}

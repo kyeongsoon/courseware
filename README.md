@@ -14,7 +14,7 @@
 |---|---|
 | 로그인, 학생 아이디 만들기, 학생 명단, 비밀번호 변경 | 켜짐 |
 | 반 관리 (반 만들기, 학번으로 자동 배정) | 켜짐 |
-| 학급운영 · 소통: 알림장(읽음 확인), 설문·투표, 상담 신청 | 켜짐 |
+| 학급운영 · 소통: 알림장(읽음 확인), 설문·투표, 상담(대면 신청·글 상담) | 켜짐 |
 | 학급운영 · 생활: 출결(QR)·자리 배치·역할·청소·교우 관계 | 켜짐 |
 | 학급운영 · 일정: 학급 달력, 시간표 | 켜짐 |
 | 수업(단원·차시), 슬라이드(PDF), 실시간 수업 | **꺼 둠** (`VITE_FEATURE_LESSONS=false`) |
@@ -156,8 +156,11 @@ firebase deploy --only firestore:rules
   학생이 알림을 열면 읽음이 기록되고, 교사는 알림 화면에서 **읽음 n/전체**와 안 읽은 학생을 봅니다. 학생 화면에는 안 읽은 알림에 '새 글'.
 - **설문·투표**: 질문과 선택지(2~20개), 여러 개 선택, **익명**(이름을 저장하지 않음)을 정해 올립니다.
   학생은 마감 전까지 답을 바꿀 수 있고, 교사는 실시간 결과·응답자·미응답자를 봅니다. **마감**, **학생에게 결과 공개**(그 순간의 결과) 가능.
-- **상담 신청**: 학생이 주제·내용·편한 시간을 적어 신청하면 **선생님만** 봅니다. 교사는 상태(확인 전/상담 예정/상담 완료)와 답변을 남기고,
-  학생은 확인 전일 때만 취소할 수 있습니다.
+- **상담** (교사 메뉴 **상담함**) — 모두 **선생님만** 봅니다.
+  - **글로 상담하기**: 학생이 주제·제목·내용을 쓰면 선생님은 게시판처럼 보고 **답글**을 남기고, 학생이 이어서 묻고 답하며 주고받습니다(상태: 답변 기다림 ↔ 답변함, 선생님이 '상담 마치기'). 답글이 오면 학생 홈에 알려 줍니다.
+  - **대면 상담 신청**: 주제·내용·편한 시간을 적어 신청하면, 선생님이 상태(확인 전/상담 예정/상담 완료)와 답변을 남깁니다.
+  - 상담함 탭: **확인할 것**(확인 전 대면 신청 + 학생이 새로 글을 쓴 글 상담), 진행 중, 마침, 전체 / 종류(글·대면)로 거르기. 최근에 글이 오간 순.
+  - 학생은 선생님이 아직 답하지 않은 자기 상담만 취소할 수 있고, 마친 상담에는 더 쓸 수 없습니다.
 - 보안 규칙: 다른 반 글 읽기, 친구 이름으로 쓰기, 친구 응답·상담 보기, 마감된 설문 응답, 학생의 상태 변경은 모두 거부됩니다.
 - 색인(인덱스)을 따로 만들 필요가 없도록 반 하나로만 조회하고 정렬은 화면에서 합니다.
 
@@ -350,9 +353,11 @@ polls/{id}           // 설문·투표
   results[] | null, resultsRespondents, teacherUid, createdAt
 polls/{id}/responses/{uid}     // 응답 (학생 본인, 익명이면 이름 없음)
   choices[], answeredAt, name?, studentId?
-counsel/{id}         // 상담 신청 (본인과 교사만)
-  classId, studentUid, name, studentId, topic, message, preferredTime,
-  status ('new'|'scheduled'|'done'), reply, createdAt, updatedAt
+counsel/{id}         // 상담 (본인과 담임만)
+  classId, studentUid, name, studentId, topic, message, preferredTime, mode ('meet'|'online'), title,
+  status (대면 'new'|'scheduled'|'done', 글 'new'|'answered'|'done'), reply, replied, lastBy, lastAt, createdAt, updatedAt
+counsel/{id}/messages/{mid}  // 글 상담의 이어진 글·답글
+  by ('student'|'teacher'), uid, text, at
 
 attendance/{반_날짜_학생}   // 출결 (학생은 오늘 '출석'만 처음 한 번)
   classId, uid, date(20261128), month(202611), name, studentId,
