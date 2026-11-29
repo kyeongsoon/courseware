@@ -770,3 +770,13 @@ input[type='date'], input[type='month'], input[type='time'], input[type='number'
 .bubble p { margin: 4px 0 0; }
 .bubble-who { font-size: 0.78rem; color: var(--muted); }
 .thread-form { display: flex; flex-direction: column; gap: 8px; }
+/* 학생: 선생님과 1:1 대화 */
+.chat-panel { display: flex; flex-direction: column; gap: 10px; }
+.chat-list { max-height: min(60vh, 560px); overflow-y: auto; padding: 4px 2px; }
+.chat-empty { padding: 24px 0; }
+.chat-form { border-top: 1px solid var(--border); padding-top: 10px; }
+.meet-card { align-self: stretch; border: 1px dashed var(--border); border-radius: 12px; padding: 10px 14px; display: flex; flex-direction: column; gap: 4px; background: var(--surface); }
+.meet-card p { margin: 0; }
+.meet-card svg { vertical-align: -2px; }
+.meet-form { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; border: 1px solid var(--accent); border-radius: 12px; background: var(--primary-soft); }
+.meet-form svg { vertical-align: -3px; }

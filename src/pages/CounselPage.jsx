@@ -1,15 +1,16 @@
-import { useState } from 'react';
-import { ArrowLeft, HeartHandshake, MessageSquareText, Send, Trash2, Users } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { ArrowLeft, CalendarClock, HeartHandshake, Lock, MessageSquareText, Send, Trash2 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { useCurrentClass } from '../contexts/ClassContext';
 import ClassGate from '../components/ClassGate';
 import {
   ONLINE_STATUS, STATUS, TOPICS, answerCounsel, cancelCounsel, modeOf, needsTeacher, postMessage, requestCounsel,
-  setOnlineStatus, startOnline, useCounsel, useMessages,
+  sendChat, setOnlineStatus, useCounsel, useMessages, useMyChat,
 } from '../counsel';
 import { formatDateTime } from '../util/dates';
 
 const MODE = { meet: '대면', online: '글 상담' };
+// 학생 화면은 목록 없이 '선생님과 1:1 대화' 하나 — 아래 StudentCounsel
 
 function StatusTag({ c, viewer }) {
   if (modeOf(c) === 'online') {
@@ -56,7 +57,7 @@ function Thread({ item, viewer }) {
         ))}
       </ul>
       {item.status === 'done' ? (
-        <p className="muted small">마친 상담이에요.{viewer === 'student' ? ' 더 이야기하고 싶으면 새 글로 상담해 주세요.' : ''}</p>
+        <p className="muted small">마친 상담이에요. 학생이 다시 글을 쓰면 '답변 기다림'으로 다시 열려요. <button type="button" className="link-btn" onClick={() => setOnlineStatus(item.id, item.replied ? 'answered' : 'new')}>지금 다시 열기</button></p>
       ) : (
         <form className="thread-form" onSubmit={send}>
           <textarea rows={3} maxLength={2000} value={text} onChange={(e) => setText(e.target.value)}
@@ -157,7 +158,7 @@ function Board({ items, viewer, onOpen, empty }) {
             <button type="button" className={`board-row ${attention ? 'attention' : ''}`} onClick={() => onOpen(c.id)}>
               <span className={`tag ${online ? 'info-tag' : 'muted-tag'}`}>{MODE[modeOf(c)]}</span>
               <span className="board-main">
-                <span className="board-title">{online ? c.title : `대면 상담 신청 · ${c.topic}`}</span>
+                <span className="board-title">{online ? (c.lastText ? `${c.lastBy === 'teacher' ? '나: ' : ''}${c.lastText}` : c.title) : `대면 상담 신청 · ${c.topic}`}</span>
                 <span className="muted small">{viewer === 'teacher' ? `${c.studentId} ${c.name} · ` : ''}{online ? `${c.topic} · ` : ''}{formatDateTime(c.lastAt ?? c.updatedAt ?? c.createdAt)}</span>
               </span>
               <StatusTag c={c} viewer={viewer} />
@@ -169,36 +170,79 @@ function Board({ items, viewer, onOpen, empty }) {
   );
 }
 
-// ── 학생 ──
-function StudentCounsel() {
+// ── 학생: 선생님과 1:1 대화 (목록 없이 대화창 하나) ──
+function MeetCard({ c }) {
+  return (
+    <li className="meet-card">
+      <div className="row"><b><CalendarClock size={15} /> 대면 상담 신청</b><span className="muted small">{c.topic} · {formatDateTime(c.createdAt)}</span><StatusTag c={c} viewer="student" /></div>
+      <p className="pre">{c.message}</p>
+      {c.preferredTime && <p className="muted small">편한 시간: {c.preferredTime}</p>}
+      {c.reply && <div className="reply"><span className="label-like">선생님 답변</span><p className="pre">{c.reply}</p></div>}
+      {c.status === 'new' && <div><button className="btn small danger" onClick={() => confirm('대면 상담 신청을 취소할까요?') && cancelCounsel(c.id)}><Trash2 size={14} /> 신청 취소</button></div>}
+    </li>
+  );
+}
+
+function MeetForm({ onDone }) {
   const { user, profile } = useAuth();
   const { classId } = useCurrentClass();
-  const { items } = useCounsel({ isTeacher: false, uid: user.uid });
-  const [mode, setMode] = useState('online');
   const [topic, setTopic] = useState(TOPICS[0]);
-  const [title, setTitle] = useState('');
   const [message, setMessage] = useState('');
   const [preferredTime, setPreferredTime] = useState('');
   const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
-  const [openId, setOpenId] = useState(null);
-  const opened = items.find((c) => c.id === openId);
-  if (opened) return <Detail item={opened} viewer="student" onBack={() => setOpenId(null)} />;
-
   const submit = async (e) => {
     e.preventDefault();
-    if (mode === 'online' && !title.trim()) return setErr('제목을 적어 주세요.');
     if (!message.trim()) return setErr('하고 싶은 이야기를 적어 주세요.');
+    setBusy(true);
+    try {
+      await requestCounsel({ classId, uid: user.uid, profile, topic, message, preferredTime });
+      onDone();
+    } catch (e2) {
+      setErr(`신청하지 못했어요: ${e2.code ?? e2.message}`);
+      setBusy(false);
+    }
+  };
+  return (
+    <form className="meet-form" onSubmit={submit}>
+      <b><CalendarClock size={16} /> 대면 상담 신청</b>
+      <label>주제<select value={topic} onChange={(e) => setTopic(e.target.value)} aria-label="주제">{TOPICS.map((t) => <option key={t}>{t}</option>)}</select></label>
+      <label>하고 싶은 이야기<textarea rows={3} maxLength={2000} value={message} onChange={(e) => setMessage(e.target.value)} aria-label="대면 상담 내용" /></label>
+      <label>편한 시간 <span className="muted small">(선택)</span><input value={preferredTime} onChange={(e) => setPreferredTime(e.target.value)} maxLength={100} placeholder="예: 수요일 점심시간" /></label>
+      {err && <p className="error">{err}</p>}
+      <div className="row"><button className="btn primary small" disabled={busy}>신청하기</button><button type="button" className="btn small" onClick={onDone}>닫기</button></div>
+    </form>
+  );
+}
+
+function StudentCounsel() {
+  const { user, profile } = useAuth();
+  const { classId } = useCurrentClass();
+  const chat = useMyChat(classId, user.uid);
+  const msgs = useMessages(chat?.id);
+  const { items } = useCounsel({ isTeacher: false, uid: user.uid });
+  const [text, setText] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const [meetOpen, setMeetOpen] = useState(false);
+  const end = useRef(null);
+
+  const ms = (t) => t?.toMillis?.() ?? Date.now();
+  const timeline = [
+    ...(chat ? [{ key: 'first', kind: 'msg', by: 'student', text: chat.message, at: chat.createdAt }] : []),
+    ...msgs.map((m) => ({ key: m.id, kind: 'msg', ...m })),
+    ...items.filter((c) => modeOf(c) === 'meet').map((c) => ({ key: c.id, kind: 'meet', c, at: c.createdAt })),
+  ].sort((x, y) => ms(x.at) - ms(y.at));
+  useEffect(() => { end.current?.scrollIntoView?.({ block: 'end' }); }, [timeline.length]);
+
+  const send = async (e) => {
+    e.preventDefault();
+    if (!text.trim()) return;
     setBusy(true);
     setErr('');
     try {
-      if (mode === 'online') await startOnline({ classId, uid: user.uid, profile, topic, title, message });
-      else await requestCounsel({ classId, uid: user.uid, profile, topic, message, preferredTime });
-      setMessage('');
-      setTitle('');
-      setPreferredTime('');
-      setMsg(mode === 'online' ? '보냈어요. 선생님이 답글을 남기면 아래 "내 상담"에 표시돼요.' : '신청했어요. 선생님이 시간을 정해 알려 줄 거예요.');
+      await sendChat({ chat, classId, uid: user.uid, profile, text });
+      setText('');
     } catch (e2) {
       setErr(`보내지 못했어요: ${e2.code ?? e2.message}`);
     } finally {
@@ -206,51 +250,37 @@ function StudentCounsel() {
     }
   };
 
+  if (chat === undefined) return <div className="muted">불러오는 중…</div>;
   return (
-    <>
-      <section className="panel">
-        <h2><HeartHandshake size={18} className="h-icon" /> 상담하기</h2>
-        <p className="muted small">여기 쓴 내용은 <b>선생님만</b> 볼 수 있어요. 친구들은 볼 수 없어요.</p>
-        <div className="mode-pick" role="tablist" aria-label="상담 방법">
-          <button type="button" role="tab" aria-selected={mode === 'online'} className={`mode-card ${mode === 'online' ? 'on' : ''}`} onClick={() => { setMode('online'); setMsg(''); }}>
-            <MessageSquareText size={22} /><b>글로 상담하기</b><span className="muted small">글로 묻고 선생님 답글을 받아요</span>
-          </button>
-          <button type="button" role="tab" aria-selected={mode === 'meet'} className={`mode-card ${mode === 'meet' ? 'on' : ''}`} onClick={() => { setMode('meet'); setMsg(''); }}>
-            <Users size={22} /><b>대면 상담 신청</b><span className="muted small">선생님과 직접 만나서 이야기해요</span>
-          </button>
-        </div>
-        <form className="stack" onSubmit={submit}>
-          <label>
-            주제
-            <select value={topic} onChange={(e) => setTopic(e.target.value)}>
-              {TOPICS.map((t) => <option key={t}>{t}</option>)}
-            </select>
-          </label>
-          {mode === 'online' && (
-            <label>제목<input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={60} placeholder="예: 진로 선택이 고민이에요" aria-label="제목" /></label>
-          )}
-          <label>
-            {mode === 'online' ? '상담 내용' : '하고 싶은 이야기'}
-            <textarea rows={6} value={message} onChange={(e) => setMessage(e.target.value)} maxLength={2000} placeholder="편하게 적어 주세요." aria-label="상담 내용" />
-          </label>
-          {mode === 'meet' && (
-            <label>
-              편한 시간 <span className="muted small">(선택)</span>
-              <input value={preferredTime} onChange={(e) => setPreferredTime(e.target.value)} maxLength={100} placeholder="예: 수요일 점심시간" />
-            </label>
-          )}
-          {err && <p className="error">{err}</p>}
-          {msg && <p className="info">{msg}</p>}
-          <div><button className="btn primary" type="submit" disabled={busy}><Send size={18} /> {busy ? '보내는 중…' : mode === 'online' ? '보내기' : '신청하기'}</button></div>
-        </form>
-      </section>
-      {items.length > 0 && (
-        <section className="panel">
-          <h2>내 상담</h2>
-          <Board items={items} viewer="student" onOpen={setOpenId} empty="" />
-        </section>
+    <section className="panel chat-panel">
+      <div className="panel-head">
+        <h2><HeartHandshake size={18} className="h-icon" /> 선생님과 1:1 상담</h2>
+        {!meetOpen && <button className="btn small" onClick={() => setMeetOpen(true)}><CalendarClock size={15} /> 대면 상담 신청</button>}
+      </div>
+      <p className="muted small"><Lock size={13} /> 여기 쓴 글은 <b>선생님만</b> 볼 수 있어요. 친구들은 볼 수 없어요. 고민이 있으면 편하게 적어 보세요.</p>
+      {meetOpen && <MeetForm onDone={() => setMeetOpen(false)} />}
+      {timeline.length === 0 ? (
+        <div className="empty chat-empty"><MessageSquareText size={32} strokeWidth={1.5} /><p>아직 나눈 이야기가 없어요. 아래에 첫 글을 써 보세요.</p></div>
+      ) : (
+        <ul className="thread-list chat-list">
+          {timeline.map((x) => (x.kind === 'meet' ? <MeetCard key={x.key} c={x.c} /> : (
+            <li key={x.key} className={`bubble ${x.by} ${x.by === 'student' ? 'mine' : ''}`}>
+              <span className="bubble-who">{x.by === 'teacher' ? '선생님' : '나'} · {formatDateTime(x.at)}</span>
+              <p className="pre">{x.text}</p>
+            </li>
+          )))}
+          <li ref={end} aria-hidden="true" />
+        </ul>
       )}
-    </>
+      <form className="thread-form chat-form" onSubmit={send}>
+        <textarea rows={3} maxLength={2000} value={text} onChange={(e) => setText(e.target.value)} placeholder="선생님께 하고 싶은 이야기" aria-label="선생님께 보낼 글" />
+        <div className="row">
+          <button className="btn primary" disabled={busy || !text.trim()}><Send size={16} /> 보내기</button>
+          {chat?.status === 'new' && chat?.lastBy === 'student' && <span className="muted small">선생님이 읽고 답글을 남겨 줄 거예요.</span>}
+          {err && <span className="error small">{err}</span>}
+        </div>
+      </form>
+    </section>
   );
 }
 
