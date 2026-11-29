@@ -4,6 +4,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { toKoreanMessage } from '../authErrors';
 import { CODE_KEY } from './ProfileSetupPage';
 import { normalizeCode } from '../invites';
+import { InstallButton } from '../components/InstallApp';
 
 export default function LoginPage() {
   const { user, loginWithGoogle, loginWithId } = useAuth();
@@ -89,6 +90,7 @@ export default function LoginPage() {
           Google 계정으로 로그인 · 가입
         </button>
         <p className="muted small center-text">처음이면 초대 코드가 있어야 가입할 수 있어요.</p>
+        <div className="center-text"><InstallButton className="btn small" label="휴대폰에 앱으로 설치" /></div>
       </div>
     </div>
   );

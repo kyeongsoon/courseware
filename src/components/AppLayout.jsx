@@ -25,8 +25,10 @@ import {
   ClipboardList,
   Ticket,
   ClipboardCheck,
+  Download,
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
+import { InstallButton } from './InstallApp';
 import LiveBar from './LiveBar';
 import { FEATURES } from '../features';
 import { ClassPicker } from './ClassGate';
@@ -204,6 +206,10 @@ export default function AppLayout() {
         </nav>
 
         <div className="nav-bottom">
+          <InstallButton className="nav-item install-nav">
+            <Download size={20} strokeWidth={1.75} />
+            <span>앱 설치</span>
+          </InstallButton>
           <NavLink to="/help" className="nav-item" title="도움말">
             <CircleHelp size={20} strokeWidth={1.75} />
             <span>도움말</span>
@@ -222,6 +228,7 @@ export default function AppLayout() {
           </button>
           <h1>{title}</h1>
           <ClassPicker />
+          <InstallButton className="btn small install-head-btn" label="앱 설치" />
           <div className="me">
             <span className="role">{isTeacher ? '교사' : '학생'}</span>
             <span className="me-name">

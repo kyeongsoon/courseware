@@ -719,3 +719,10 @@ input[type='date'], input[type='month'], input[type='time'], input[type='number'
 .info-dl dd { margin: 0; white-space: pre-line; }
 .danger-zone { margin-top: 24px; padding: 12px 14px; border: 1px solid #fecaca; border-radius: 12px; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
 .danger-zone p { margin: 0; }
+
+/* 앱 설치: 사이드바(컴퓨터), 화면 위 버튼(휴대폰에서만) */
+.install-nav { color: var(--primary-text); }
+.install-head-btn { display: none; }
+@media (max-width: 860px) {
+  .install-head-btn { display: inline-flex; padding: 4px 10px; font-size: 0.8rem; }
+}
