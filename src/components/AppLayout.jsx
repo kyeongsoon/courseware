@@ -29,10 +29,14 @@ import {
   ChevronDown,
   Settings,
   MessageCircleWarning,
+  Palette,
+  ToggleRight,
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { InstallButton } from './InstallApp';
 import { useBadgeEffects, useBadges } from '../badges';
+import { useBrand } from '../brand';
+import { useOptions } from '../options';
 import LiveBar from './LiveBar';
 import { FEATURES } from '../features';
 import { ClassPicker } from './ClassGate';
@@ -51,7 +55,7 @@ function readCollapsed() {
  * 메뉴 구성 (2단계): 홈 + 묶음(소통·생활·일정·학생 관리·설정). 역할에 따라 항목이 달라짐
  * 묶음은 접었다 폈다 하고, 지금 보고 있는 화면의 묶음이 열림
  */
-function buildSections({ isTeacher, isAdmin, hasPassword }) {
+function buildSections({ isTeacher, isAdmin, hasPassword, opts }) {
   const sections = [
     { id: 'home', items: [{ to: '/', label: '홈', icon: LayoutGrid, end: true }] },
     {
@@ -68,7 +72,7 @@ function buildSections({ isTeacher, isAdmin, hasPassword }) {
       items: [
         { to: '/attendance', label: isTeacher ? '출결' : '출석 체크', icon: CalendarCheck },
         { to: '/seating', label: isTeacher ? '자리 배치' : '자리표', icon: Armchair },
-        { to: '/duties', label: isTeacher ? '역할·청소' : '내 역할·청소', icon: ClipboardList },
+        ...(opts.duties ? [{ to: '/duties', label: isTeacher ? '역할·청소' : '내 역할·청소', icon: ClipboardList }] : []),
         { to: '/relations', label: isTeacher ? '교우 관계' : '친구 조사', icon: Network },
       ],
     },
@@ -95,6 +99,8 @@ function buildSections({ isTeacher, isAdmin, hasPassword }) {
     });
   }
   const settingItems = [];
+  if (isTeacher) settingItems.push({ to: '/teacher/options', label: '기능 켜기·끄기', icon: ToggleRight });
+  if (isTeacher) settingItems.push({ to: '/teacher/brand', label: '사이트 이름·로고', icon: Palette });
   if (isTeacher) settingItems.push({ to: '/teacher/school', label: '학교 설정 (나이스)', icon: School });
   if (isAdmin) settingItems.push({ to: '/teacher/invites', label: '선생님 초대', icon: Ticket });
   if (hasPassword) settingItems.push({ to: '/change-password', label: '비밀번호 변경', icon: KeyRound });
@@ -108,6 +114,7 @@ export function usePageTitle() {
   const { pathname } = useLocation();
   if (pathname.startsWith('/teacher/classes')) return '반 관리';
   if (pathname.startsWith('/teacher/school')) return '학교 설정';
+  if (pathname.startsWith('/teacher/brand')) return '사이트 이름·로고';
   if (pathname.startsWith('/teacher/invites')) return '선생님 초대';
   if (pathname.startsWith('/notices')) return '알림장';
   if (pathname.startsWith('/polls')) return '설문·투표';
@@ -117,6 +124,7 @@ export function usePageTitle() {
   if (pathname.startsWith('/seating')) return '자리표';
   if (pathname.startsWith('/relations')) return '교우 관계';
   if (pathname.startsWith('/duties')) return '역할·청소';
+  if (pathname === '/teacher/options') return '기능 켜기·끄기';
   if (pathname.startsWith('/feedback')) return '오류·건의';
   if (pathname.startsWith('/info')) return '기초 조사';
   if (pathname.startsWith('/calendar')) return '학급 달력';
@@ -148,11 +156,14 @@ export default function AppLayout() {
   const [openGroups, setOpenGroups] = useState(() => new Set());
 
   const hasPassword = user?.providerData.some((p) => p.providerId === 'password');
-  const sections = useMemo(() => buildSections({ isTeacher, isAdmin, hasPassword }), [isTeacher, isAdmin, hasPassword]);
+  const options = useOptions(); // 선생님이 켠 기능 (1인 1역 등)
+  const opts = options ?? {};
+  const sections = useMemo(() => buildSections({ isTeacher, isAdmin, hasPassword, opts }), [isTeacher, isAdmin, hasPassword, opts.duties]);
   // 알림 숫자 (메뉴 빨간 배지, 탭 제목, 앱 아이콘)
   const badges = useBadges();
   const totalBadge = Object.values(badges).reduce((a, b) => a + b, 0);
-  useBadgeEffects(totalBadge);
+  const brand = useBrand(); // 선생님이 정한 사이트 이름·로고
+  useBadgeEffects(totalBadge, brand.name);
   const badgeOf = (items) => items.reduce((n, i) => n + (badges[i.to] ?? 0), 0);
 
   // 검색어로 메뉴 걸러내기
@@ -207,8 +218,8 @@ export default function AppLayout() {
 
       {!bare && <aside className={`sidebar ${mobileOpen ? 'open' : ''}`} aria-label="주 메뉴">
         <div className="brand">
-          <div className="logo" aria-hidden="true">👋</div>
-          <span className="brand-name">Hello, Class!</span>
+          <div className="logo" aria-hidden="true">{brand.emoji}</div>
+          <span className="brand-name">{brand.name}</span>
           <button className="icon-btn collapse-btn" onClick={toggleCollapsed} title={collapsed ? '메뉴 펼치기' : '메뉴 접기'}>
             {collapsed ? <PanelLeftOpen size={20} /> : <PanelLeftClose size={20} />}
           </button>

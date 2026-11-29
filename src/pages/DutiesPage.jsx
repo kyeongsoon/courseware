@@ -1,5 +1,6 @@
+import { useOptions } from '../options';
 import { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, Navigate } from 'react-router-dom';
 import { Check, ClipboardList, ListChecks, Plus, Scale, Send, Shuffle, Sparkles, Trash2 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { useCurrentClass } from '../contexts/ClassContext';
@@ -70,7 +71,8 @@ export function MyDutiesCard() {
   const today = dateInt();
   const role = currentRound(rounds, 'role', today);
   const clean = currentRound(rounds, 'clean', today);
-  if (!role && !clean) return null;
+  const opts = useOptions();
+  if (!opts?.duties || (!role && !clean)) return null;
   return (
     <section className="panel">
       <div className="panel-head"><h2><ClipboardList size={18} className="h-icon" /> 내 역할·청소</h2><Link className="small" to="/duties">전체 보기</Link></div>
@@ -411,5 +413,16 @@ function TeacherDuties() {
 
 export default function DutiesPage() {
   const { isTeacher } = useAuth();
+  const opts = useOptions();
+  if (opts === undefined) return <div className="muted">불러오는 중…</div>;
+  if (!opts.duties) {
+    return isTeacher ? (
+      <section className="panel empty">
+        <ClipboardList size={32} strokeWidth={1.5} />
+        <p>1인 1역·청소 당번 기능이 꺼져 있어요.</p>
+        <Link className="btn primary" to="/teacher/options">설정 → 기능 켜기·끄기에서 켜기</Link>
+      </section>
+    ) : <Navigate to="/" replace />;
+  }
   return <ClassGate>{isTeacher ? <TeacherDuties /> : <StudentDuties />}</ClassGate>;
 }

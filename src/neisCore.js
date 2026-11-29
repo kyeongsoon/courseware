@@ -120,7 +120,7 @@ export async function fetchTimetable(settings, { grade, classNo, monday }) {
     TI_FROM_YMD: String(monday), TI_TO_YMD: String(addDays(monday, 5)),
   }, settings.apiKey);
   if (!rows.length) return null;
-  const days = rows.some((r) => diffDays(monday, Number(r.ALL_TI_YMD)) === 5) ? 6 : 5;
+  const days = 5; // 토요일 수업은 넣지 않음
   const periods = Math.min(10, Math.max(...rows.map((r) => Number(r.PERIO) || 0)));
   const cells = Array(days * periods).fill(null);
   rows.forEach((r) => {
