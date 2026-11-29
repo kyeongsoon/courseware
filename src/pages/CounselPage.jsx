@@ -10,6 +10,7 @@ import {
 import { formatDateTime } from '../util/dates';
 
 const MODE = { meet: '대면', online: '글 상담' };
+const isChat = (c) => modeOf(c) === 'online' && c.id === `${c.classId}_${c.studentUid}`; // 학생의 1:1 대화 (주제 없음)
 // 학생 화면은 목록 없이 '선생님과 1:1 대화' 하나 — 아래 StudentCounsel
 
 function StatusTag({ c, viewer }) {
@@ -127,10 +128,10 @@ function Detail({ item, viewer, onBack }) {
       </div>
       <h2 className="counsel-title">
         <span className={`tag ${online ? 'info-tag' : 'muted-tag'}`}>{MODE[modeOf(item)]}</span>
-        {online ? item.title : '대면 상담 신청'} <StatusTag c={item} viewer={viewer} />
+        {isChat(item) ? `${item.name} 학생과 1:1 대화` : online ? item.title : '대면 상담 신청'} <StatusTag c={item} viewer={viewer} />
       </h2>
       <p className="muted small">
-        {viewer === 'teacher' && <b>{item.studentId} {item.name} · </b>}주제: {item.topic} · {formatDateTime(item.createdAt)}
+        {viewer === 'teacher' && <b>{item.studentId} {item.name} · </b>}{isChat(item) ? '처음 쓴 날' : `주제: ${item.topic}`} · {formatDateTime(item.createdAt)}
         {!online && item.preferredTime && ` · 편한 시간: ${item.preferredTime}`}
       </p>
       {online ? <Thread item={item} viewer={viewer} /> : (
@@ -159,7 +160,7 @@ function Board({ items, viewer, onOpen, empty }) {
               <span className={`tag ${online ? 'info-tag' : 'muted-tag'}`}>{MODE[modeOf(c)]}</span>
               <span className="board-main">
                 <span className="board-title">{online ? (c.lastText ? `${c.lastBy === 'teacher' ? '나: ' : ''}${c.lastText}` : c.title) : `대면 상담 신청 · ${c.topic}`}</span>
-                <span className="muted small">{viewer === 'teacher' ? `${c.studentId} ${c.name} · ` : ''}{online ? `${c.topic} · ` : ''}{formatDateTime(c.lastAt ?? c.updatedAt ?? c.createdAt)}</span>
+                <span className="muted small">{viewer === 'teacher' ? `${c.studentId} ${c.name} · ` : ''}{online && !isChat(c) ? `${c.topic} · ` : ''}{formatDateTime(c.lastAt ?? c.updatedAt ?? c.createdAt)}</span>
               </span>
               <StatusTag c={c} viewer={viewer} />
             </button>
