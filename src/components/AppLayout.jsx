@@ -31,6 +31,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { InstallButton } from './InstallApp';
+import { useBadgeEffects, useBadges } from '../badges';
 import LiveBar from './LiveBar';
 import { FEATURES } from '../features';
 import { ClassPicker } from './ClassGate';
@@ -146,6 +147,11 @@ export default function AppLayout() {
 
   const hasPassword = user?.providerData.some((p) => p.providerId === 'password');
   const sections = useMemo(() => buildSections({ isTeacher, isAdmin, hasPassword }), [isTeacher, isAdmin, hasPassword]);
+  // 알림 숫자 (메뉴 빨간 배지, 탭 제목, 앱 아이콘)
+  const badges = useBadges();
+  const totalBadge = Object.values(badges).reduce((a, b) => a + b, 0);
+  useBadgeEffects(totalBadge);
+  const badgeOf = (items) => items.reduce((n, i) => n + (badges[i.to] ?? 0), 0);
 
   // 검색어로 메뉴 걸러내기
   const filtered = useMemo(() => {
@@ -220,6 +226,7 @@ export default function AppLayout() {
               <NavLink key={i.to} to={i.to} end={i.end} className="nav-item" title={i.label}>
                 <i.icon size={20} strokeWidth={1.75} />
                 <span>{i.label}</span>
+                {badges[i.to] > 0 && <b className="nav-badge" aria-label={`새 알림 ${badges[i.to]}개`}>{badges[i.to]}</b>}
               </NavLink>
             ));
             // 홈, 또는 검색 중이거나 아이콘만 보이는 접힌 사이드바: 묶음 없이 바로
@@ -239,6 +246,7 @@ export default function AppLayout() {
                 })}>
                   <s.icon size={20} strokeWidth={1.75} />
                   <span>{s.title}</span>
+                  {!isOpen && badgeOf(s.items) > 0 && <b className="nav-badge" aria-label={`새 알림 ${badgeOf(s.items)}개`}>{badgeOf(s.items)}</b>}
                   <ChevronDown size={16} className="chev" />
                 </button>
                 {isOpen && <div className="nav-group-items">{items}</div>}
@@ -266,7 +274,8 @@ export default function AppLayout() {
 
       <div className="content">
         {!bare && <header className="content-header">
-          <button className="icon-btn menu-btn" onClick={() => setMobileOpen(true)} title="메뉴 열기">
+          <button className="icon-btn menu-btn" onClick={() => setMobileOpen(true)} title={totalBadge ? `메뉴 열기 (새 알림 ${totalBadge}개)` : '메뉴 열기'}>
+            {totalBadge > 0 && <span className="menu-dot" aria-hidden="true" />}
             <Menu size={22} />
           </button>
           <h1>{title}</h1>
