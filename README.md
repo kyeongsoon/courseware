@@ -80,6 +80,8 @@ firebase deploy --only firestore:rules
 **교사마다 분리되는 것**: 반, 학생 계정, 알림장·설문·상담, 출결·QR, 자리표, 역할·청소, 교우관계, 달력·시간표, 학교 설정(나이스 키)까지 **자기가 만든 반·학생 것만** 보고 고칠 수 있습니다(보안 규칙으로 막음).
 초대 코드 없이 Google로 로그인하면 아무것도 할 수 없고, 학생 계정은 교사만 만들 수 있습니다.
 
+**사이트 이름·로고 바꾸기**: 사이드바 **설정 → 사이트 이름·로고**에서 'Hello, Class!' 대신 쓸 이름(20자까지)과 로고 이모지를 고르면, 내 화면과 **내 반 학생 화면**의 사이드바·브라우저 탭 제목이 바뀝니다. 선생님마다 따로이고 **기본으로** 누르면 되돌아갑니다. (로그인 화면과 홈 화면 앱 이름은 'Hello, Class!' 그대로)
+
 ## 5. 학생 계정 만들기 (교사)
 
 1. 교사용 페이지 → **학생 계정 만들기**에 한 줄에 한 명씩 `학번,이름` 입력 (엑셀 두 열 복사·붙여넣기 가능)
@@ -401,6 +403,7 @@ events/{id}          // 학급 달력 일정
 users/{uid}.createdBy // 학생을 만든(관리하는) 교사 — 교사는 자기 학생만 봄
 users/{uid}.inviteCode, admin // 교사: 가입에 쓴 초대 코드, 초대 코드를 만들 수 있는 관리자
 inviteCodes/{코드}    // 교사 초대 코드 (관리자만 만들고 봄, 1인 1회)
+brands/{교사uid}      // 사이트 이름·로고 { name(≤20자), emoji } — 그 교사와 그 반 학생 화면에 보임
   createdBy, memo, createdAt, expiresAt, usedBy, usedAt, usedEmail, usedName
 schoolSettings/{교사}  // 나이스 연동 (그 교사만 읽고 씀)
   atptCode, schoolCode, schoolName, kind, region, apiKey, autoSync(false면 자동 갱신 끔), updatedAt
@@ -465,6 +468,7 @@ scripts/neis-sync.mjs         매일 아침 나이스 자동 갱신 (GitHub Acti
 scripts/migrate.mjs           한 교사용 → 여러 교사용 자료 이전 (배포할 때마다 실행, 몇 번 해도 안전)
 src/invites.js, pages/InvitesPage.jsx  교사 초대 코드 · 가입 (pages/ProfileSetupPage.jsx)
   pages/SchoolSettingsPage.jsx 학교 설정 (나이스 키·학교)
+src/brand.js, pages/BrandPage.jsx  선생님마다 사이트 이름·로고
   pages/CalendarPage.jsx, TimetablePage.jsx (홈의 '오늘 시간표·다가오는 일정' 포함)
   pages/Notices*.jsx, Poll*.jsx, CounselPage.jsx
   pages/ChangePasswordPage.jsx  비밀번호 변경 (첫 로그인 시 강제)

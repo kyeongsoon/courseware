@@ -61,9 +61,8 @@ export function useBadges() {
 }
 
 // 브라우저 탭 제목 "(2) Hello, Class!" + 설치한 앱 아이콘 숫자
-export function useBadgeEffects(total) {
+export function useBadgeEffects(total, base = 'Hello, Class!') {
   useEffect(() => {
-    const base = 'Hello, Class!';
     document.title = total > 0 ? `(${total}) ${base}` : base;
     try {
       if (total > 0) navigator.setAppBadge?.(total)?.catch?.(() => {});
@@ -71,5 +70,5 @@ export function useBadgeEffects(total) {
     } catch {
       /* 앱 아이콘 숫자를 못 쓰는 브라우저 */
     }
-  }, [total]);
+  }, [total, base]);
 }

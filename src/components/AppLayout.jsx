@@ -29,10 +29,12 @@ import {
   ChevronDown,
   Settings,
   MessageCircleWarning,
+  Palette,
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { InstallButton } from './InstallApp';
 import { useBadgeEffects, useBadges } from '../badges';
+import { useBrand } from '../brand';
 import LiveBar from './LiveBar';
 import { FEATURES } from '../features';
 import { ClassPicker } from './ClassGate';
@@ -95,6 +97,7 @@ function buildSections({ isTeacher, isAdmin, hasPassword }) {
     });
   }
   const settingItems = [];
+  if (isTeacher) settingItems.push({ to: '/teacher/brand', label: '사이트 이름·로고', icon: Palette });
   if (isTeacher) settingItems.push({ to: '/teacher/school', label: '학교 설정 (나이스)', icon: School });
   if (isAdmin) settingItems.push({ to: '/teacher/invites', label: '선생님 초대', icon: Ticket });
   if (hasPassword) settingItems.push({ to: '/change-password', label: '비밀번호 변경', icon: KeyRound });
@@ -108,6 +111,7 @@ export function usePageTitle() {
   const { pathname } = useLocation();
   if (pathname.startsWith('/teacher/classes')) return '반 관리';
   if (pathname.startsWith('/teacher/school')) return '학교 설정';
+  if (pathname.startsWith('/teacher/brand')) return '사이트 이름·로고';
   if (pathname.startsWith('/teacher/invites')) return '선생님 초대';
   if (pathname.startsWith('/notices')) return '알림장';
   if (pathname.startsWith('/polls')) return '설문·투표';
@@ -152,7 +156,8 @@ export default function AppLayout() {
   // 알림 숫자 (메뉴 빨간 배지, 탭 제목, 앱 아이콘)
   const badges = useBadges();
   const totalBadge = Object.values(badges).reduce((a, b) => a + b, 0);
-  useBadgeEffects(totalBadge);
+  const brand = useBrand(); // 선생님이 정한 사이트 이름·로고
+  useBadgeEffects(totalBadge, brand.name);
   const badgeOf = (items) => items.reduce((n, i) => n + (badges[i.to] ?? 0), 0);
 
   // 검색어로 메뉴 걸러내기
@@ -207,8 +212,8 @@ export default function AppLayout() {
 
       {!bare && <aside className={`sidebar ${mobileOpen ? 'open' : ''}`} aria-label="주 메뉴">
         <div className="brand">
-          <div className="logo" aria-hidden="true">👋</div>
-          <span className="brand-name">Hello, Class!</span>
+          <div className="logo" aria-hidden="true">{brand.emoji}</div>
+          <span className="brand-name">{brand.name}</span>
           <button className="icon-btn collapse-btn" onClick={toggleCollapsed} title={collapsed ? '메뉴 펼치기' : '메뉴 접기'}>
             {collapsed ? <PanelLeftOpen size={20} /> : <PanelLeftClose size={20} />}
           </button>
