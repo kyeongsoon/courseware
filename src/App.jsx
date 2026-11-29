@@ -21,6 +21,7 @@ import CheckInLinkPage from './pages/CheckInLinkPage';
 import RelationsPage from './pages/RelationsPage';
 import InvitesPage from './pages/InvitesPage';
 import DutiesPage from './pages/DutiesPage';
+import InfoSurveyPage from './pages/InfoSurveyPage';
 import AttendancePage from './pages/AttendancePage';
 import SeatingPage from './pages/SeatingPage';
 import CalendarPage from './pages/CalendarPage';
@@ -59,6 +60,7 @@ export default function App() {
             <Route path="/seating" element={<SeatingPage />} />
             <Route path="/relations" element={<RelationsPage />} />
             <Route path="/duties" element={<DutiesPage />} />
+            <Route path="/info" element={<InfoSurveyPage />} />
             {/* 학급운영: 일정 */}
             <Route path="/calendar" element={<CalendarPage />} />
             <Route path="/timetable" element={<TimetablePage />} />

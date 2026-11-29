@@ -12,6 +12,7 @@ import ClassFeed from '../components/ClassFeed';
 import { MyCheckIn, TodaySummary } from './AttendancePage';
 import { RelationsReminder } from './RelationsPage';
 import { MyDutiesCard } from './DutiesPage';
+import { InfoReminder } from './InfoSurveyPage';
 import InstallCard from '../components/InstallApp';
 import { TodayBoard } from './TimetablePage';
 
@@ -122,6 +123,7 @@ export default function DashboardPage() {
       ) : profile?.classId ? (
         <>
           <MyCheckIn compact />
+          <InfoReminder />
           <MyDutiesCard />
           <RelationsReminder />
           <TodayBoard />
