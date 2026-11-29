@@ -1,5 +1,23 @@
 import { useAuth } from '../contexts/AuthContext';
 import { FEATURES } from '../features';
+import { InstallSteps, isIos, isStandalone, useInstall } from '../components/InstallApp';
+
+// 휴대폰 홈 화면에 추가 (선생님·학생 공통)
+function InstallHelp() {
+  const { canPrompt, installed, install } = useInstall();
+  return (
+    <>
+      <h2>휴대폰 홈 화면에 추가하기</h2>
+      {installed || isStandalone() ? <p className="info">지금 앱으로 열려 있어요. 👋</p> : (
+        <>
+          <p className="muted">홈 화면에 👋 아이콘이 생기고, 누르면 주소창 없이 앱처럼 열려요. ({isIos ? '아이폰·아이패드' : '안드로이드'} 기준)</p>
+          {canPrompt && <p><button className="btn primary" onClick={install}>앱 설치</button></p>}
+          <InstallSteps />
+        </>
+      )}
+    </>
+  );
+}
 
 export default function HelpPage() {
   const { isTeacher } = useAuth();
@@ -44,6 +62,7 @@ export default function HelpPage() {
           </ol>
         </>
       )}
+      <InstallHelp />
     </section>
   );
 }
