@@ -12,6 +12,7 @@ import ClassFeed from '../components/ClassFeed';
 import { MyCheckIn, TodaySummary } from './AttendancePage';
 import { RelationsReminder } from './RelationsPage';
 import { MyDutiesCard } from './DutiesPage';
+import InstallCard from '../components/InstallApp';
 import { TodayBoard } from './TimetablePage';
 
 function TeacherHome() {
@@ -115,6 +116,7 @@ export default function DashboardPage() {
           {myClass && <span className="class-chip">{myClass}</span>}
         </p>
       </section>
+      <InstallCard />
       {isTeacher ? (
         <TeacherHome />
       ) : profile?.classId ? (
