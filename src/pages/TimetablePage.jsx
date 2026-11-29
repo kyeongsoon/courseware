@@ -197,8 +197,9 @@ export function TodayBoard() {
   const now = useNow();
   if (!classId) return null;
   const { day, period } = nowSlot(tt, now);
+  // 왼쪽: 오늘 시간표 / 오른쪽: 급식 + 다가오는 일정 (좁은 화면에서는 한 줄씩)
   return (
-    <div className="feed">
+    <div className="today-board">
       <section className="panel">
         <div className="panel-head">
           <h2><Clock size={18} className="h-icon" /> 오늘 시간표</h2>
@@ -219,6 +220,8 @@ export function TodayBoard() {
           </ol>
         )}
       </section>
+      <div className="today-side">
+      <MealCard />
       <section className="panel">
         <div className="panel-head">
           <h2><CalendarDays size={18} className="h-icon" /> 다가오는 일정</h2>
@@ -226,7 +229,7 @@ export function TodayBoard() {
         </div>
         <UpcomingList events={events} days={14} limit={5} />
       </section>
-      <MealCard />
+      </div>
     </div>
   );
 }
