@@ -24,6 +24,7 @@ import {
   Network,
   ClipboardList,
   Ticket,
+  ClipboardCheck,
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import LiveBar from './LiveBar';
@@ -47,6 +48,7 @@ function buildSections({ isTeacher, isAdmin, hasPassword }) {
     { to: '/notices', label: '알림장', icon: Megaphone },
     { to: '/polls', label: '설문·투표', icon: Vote },
     { to: '/counsel', label: isTeacher ? '상담 신청함' : '상담 신청', icon: HeartHandshake },
+    ...(isTeacher ? [] : [{ to: '/info', label: '기초 조사', icon: ClipboardCheck }]),
   ];
   const lifeItems = [
     { to: '/attendance', label: isTeacher ? '출결' : '출석 체크', icon: CalendarCheck },
@@ -68,6 +70,7 @@ function buildSections({ isTeacher, isAdmin, hasPassword }) {
       items: [
         { to: '/teacher/classes', label: '반 관리', icon: School },
         { to: '/teacher/students', label: '학생 명단', icon: Users },
+        { to: '/info', label: '학생 기초 조사', icon: ClipboardCheck },
         { to: '/teacher/accounts', label: '계정 만들기', icon: UserPlus },
       ],
     });
@@ -93,6 +96,7 @@ export function usePageTitle() {
   if (pathname.startsWith('/seating')) return '자리표';
   if (pathname.startsWith('/relations')) return '교우 관계';
   if (pathname.startsWith('/duties')) return '역할·청소';
+  if (pathname.startsWith('/info')) return '기초 조사';
   if (pathname.startsWith('/calendar')) return '학급 달력';
   if (pathname.startsWith('/timetable')) return '시간표';
   if (pathname === '/teacher/lessons/new') return '새 차시';

@@ -477,6 +477,36 @@ service cloud.firestore {
       allow delete: if ownsClass(resource.data.classId) || (signedIn() && resource.data.uid == request.auth.uid && resource.data.date == todayKst());
     }
 
+    // ───── 학생 기초 조사 (개인정보) ─────
+    // 조사지: 반마다 하나(문서 이름 = 반). 담임이 만들고 그 반 학생이 읽음
+    match /infoForms/{classId} {
+      allow read: if ownsClass(classId) || inClass(classId);
+      allow create, update: if ownsClass(classId)
+        && request.resource.data.classId == classId
+        && request.resource.data.fields is list && request.resource.data.fields.size() <= 80
+        && request.resource.data.open is bool
+        && request.resource.data.teacherUid == request.auth.uid;
+      allow delete: if ownsClass(classId);
+    }
+    // 응답: 문서 이름 '반_학생'. 학생은 열린 조사에 자기 응답만 쓰고 읽음, 담임만 전체를 봄
+    match /infoResponses/{responseId} {
+      function validInfo() {
+        let d = request.resource.data;
+        return d.keys().hasOnly(['classId', 'uid', 'name', 'studentId', 'answers', 'submittedAt'])
+          && responseId == d.classId + '_' + request.auth.uid
+          && d.uid == request.auth.uid
+          && inClass(d.classId)
+          && isMyName(d)
+          && get(/databases/$(database)/documents/infoForms/$(d.classId)).data.open == true
+          && d.answers is map && d.answers.size() <= 80
+          && d.submittedAt == request.time;
+      }
+      allow get: if ownsClass(responseId.split('_')[0]) || (signedIn() && responseId.split('_')[1] == request.auth.uid);
+      allow list: if ownsClass(resource.data.classId);
+      allow create, update: if signedIn() && !isTeacher() && validInfo();
+      allow delete: if ownsClass(resource.data.classId);
+    }
+
     // ───── 학급운영: 일정 ─────
 
     // 학급 달력 일정: 교사가 쓰고 그 반 학생이 봄

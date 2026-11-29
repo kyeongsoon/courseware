@@ -190,6 +190,13 @@ firebase deploy --only firestore:rules
   - **인쇄**: 지금 보는 방향 그대로 A4 가로 한 장에 반 이름·날짜와 함께 인쇄됩니다 (교실 게시용은 학생 시점, 교탁용은 교사 시점).
   - **저장**한 뒤 **학생에게 공개**하면 학생 화면에서 자기 자리가 강조됩니다. 공개 전에는 학생이 볼 수 없습니다(열어 둔 학생 화면도 공개 후 10초 안에 보임).
 
+- **학생 기초 조사** (메뉴 **학생 관리 → 학생 기초 조사** / 학생은 **기초 조사**) — 학기 초 개인정보 조사, 엑셀로 받기
+  - 기본 틀: **기본 항목**(생년월일·학생 연락처·주소, 보호자 1·2 관계·이름·연락처와 먼저 연락할 분, 진로 희망·관심 분야, 좋아하는/어려운 과목·특기·해 보고 싶은 역할, 하고 싶은 말)과 **선택 항목**(알레르기·지병·복용 약, 방과 후 일정, 통학 방법·시간, 같은 학교 형제자매, 보호자 희망 진로).
+    부모 직업·학력, 경제 사정, 가족 사정, 종교처럼 교육부·교육청 지침상 받지 않는 항목은 넣지 않았습니다.
+  - 문항 추가·삭제·순서·필수 여부·보기를 고칠 수 있고, 맨 위 안내에 **수집 목적·보관 기간**이 들어갑니다.
+  - 학생은 홈 안내에서 들어가 쓰고, 마감 전까지 고칠 수 있습니다(필수 문항이 비면 무엇이 비었는지 알려 줌). 응답은 **담임만** 봅니다(다른 학생·다른 반 선생님 X, 보안 규칙).
+  - 교사: 제출 현황(안 낸 학생), 학생을 누르면 전체 응답, **엑셀 받기**(`기초조사_반_날짜.xlsx`, 학번순·한 줄에 한 명·안 낸 학생도 빈 줄), 마감/다시 열기, **학년 말 파기**(조사와 응답 모두 지우기). 학생 계정을 지우면 그 학생 응답도 지워집니다.
+
 - **역할·청소** (메뉴 **역할·청소** / 학생은 **내 역할·청소**) — 1인 1역과 청소 당번을 같은 방식으로
   - **역할(구역) 목록**: 이름·설명·**난이도**(가벼움 1 · 보통 2 · 힘듦 3)·**인원**. '추천 목록 불러오기'로 시작해 우리 반에 맞게 고칩니다.
     할 일이 많은 역할은 인원을 늘리고 억지로 만든 역할은 지워도 됩니다 — 자리가 학생보다 적으면 남는 학생은 이번엔 쉬고 다음 배정에서 먼저 맡습니다.
@@ -352,6 +359,10 @@ attendance/{반_날짜_학생}   // 출결 (학생은 오늘 '출석'만 처음 
   status ('present'|'late'|'early'|'absent'), reason, note, by ('self'|'teacher'), code(학생이 낸 출석 코드), checkedAt, updatedAt
 classes/{id}.checkInDeadline   // '08:30' — 늦음 표시 기준
 classes/{id}.checkInOpen       // true 면 QR 없이 출석 허용
+infoForms/{반}       // 학생 기초 조사지 (담임이 만들고 그 반 학생이 읽음)
+  classId, title, intro, fields[{id, type, label, help, required, options}], open, teacherUid, updatedAt
+infoResponses/{반_학생}  // 기초 조사 응답 (학생은 자기 것만, 담임만 전체)
+  classId, uid, name, studentId, answers{문항id: 값}, submittedAt
 dutyBoards/{반_kind}   // 1인 1역(role)·청소(clean) 목록 (교사가 쓰고 그 반 학생이 읽음)
   classId, kind, tasks[{id, name, desc, level(1~3), count}], teacherUid, updatedAt
 dutyRounds/{id}      // 배정 회차 (공개한 것만 학생이 읽음)
@@ -426,6 +437,7 @@ src/
   attendance.js, seating.js   출결·자리표 데이터 (배치·교환·크기 바꾸기)
   checkinCode.js              출석 QR 코드 만들기·바꾸기, components/CheckInQr.jsx(교사 화면), QrScanner.jsx(학생 인증 창)
   pages/CheckInLinkPage.jsx   휴대폰 카메라로 QR을 찍으면 열리는 /checkin 주소
+  infoSurvey.js, pages/InfoSurveyPage.jsx  학생 기초 조사 (기본 틀, 엑셀 받기: write-excel-file)
   duties.js, pages/DutiesPage.jsx  1인 1역·청소 당번 (부담 점수, 공평 자동 배정, 오늘 했어요)
   relations.js                교우관계 조사·응답·관찰 기록과 분석 (서로 고름, 무리, 회차 비교)
   pages/RelationsPage.jsx, components/RelationGraph.jsx  관계도 (d3-force 배치)

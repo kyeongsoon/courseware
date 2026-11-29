@@ -695,3 +695,27 @@ input[type='date'], input[type='month'], input[type='time'], input[type='number'
 @supports (padding: max(0px)) {
   body { padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom); }
 }
+
+/* ── 학생 기초 조사 ── */
+.info-form { display: flex; flex-direction: column; gap: 12px; max-width: 760px; }
+.info-intro { white-space: pre-line; background: var(--field); border-radius: 10px; padding: 10px 14px; font-size: 0.9rem; color: var(--text-2); margin: 0; }
+.info-section { font-size: 1rem; margin: 10px 0 0; padding-top: 10px; border-top: 1px solid var(--border); color: var(--primary-text); }
+.info-field { display: flex; flex-direction: column; gap: 4px; }
+.info-field label { display: block; font-weight: 600; font-size: 0.95rem; }
+.info-field .req { color: var(--error); }
+.info-field input[type='date'] { width: auto; }
+.info-editor { display: flex; flex-direction: column; gap: 10px; }
+.info-edit-list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 6px; }
+.info-edit-list li { border: 1px solid var(--border); border-radius: 10px; padding: 8px; display: flex; flex-direction: column; gap: 6px; }
+.info-edit-list li.sec { background: var(--primary-soft); }
+.info-edit-list select { width: auto; }
+.info-edit-list .muted-input { color: var(--muted); }
+.info-table tr.clickable { cursor: pointer; }
+.info-table tr.clickable:hover { background: var(--field); }
+.info-table tr.missing td { color: var(--muted); }
+.info-detail { width: min(620px, 100%); }
+.info-dl { margin: 0; display: flex; flex-direction: column; gap: 8px; }
+.info-dl dt { font-size: 0.82rem; color: var(--muted); }
+.info-dl dd { margin: 0; white-space: pre-line; }
+.danger-zone { margin-top: 24px; padding: 12px 14px; border: 1px solid #fecaca; border-radius: 12px; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.danger-zone p { margin: 0; }
