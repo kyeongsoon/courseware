@@ -1,6 +1,6 @@
 import { useOptions } from '../options';
 import { useMemo, useState } from 'react';
-import { Link, Navigate } from 'react-router-dom';
+import { Link, Navigate, useParams } from 'react-router-dom';
 import { Check, ClipboardList, ListChecks, Plus, Scale, Send, Shuffle, Sparkles, Trash2 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { useCurrentClass } from '../contexts/ClassContext';
@@ -72,12 +72,13 @@ export function MyDutiesCard() {
   const role = currentRound(rounds, 'role', today);
   const clean = currentRound(rounds, 'clean', today);
   const opts = useOptions();
-  if (!opts?.duties || (!role && !clean)) return null;
+  const showRole = !!opts?.duties && !!role;
+  if (!showRole && !clean) return null;
   return (
     <section className="panel">
-      <div className="panel-head"><h2><ClipboardList size={18} className="h-icon" /> 내 역할·청소</h2><Link className="small" to="/duties">전체 보기</Link></div>
+      <div className="panel-head"><h2><ClipboardList size={18} className="h-icon" /> {showRole && clean ? '내 역할·청소' : showRole ? '내 역할' : '내 청소'}</h2><Link className="small" to={clean ? '/duties/clean' : '/duties/role'}>전체 보기</Link></div>
       <div className="duty-mine-row">
-        <MyDuty kind="role" round={role} checks={checks} />
+        {showRole && <MyDuty kind="role" round={role} checks={checks} />}
         <MyDuty kind="clean" round={clean} checks={checks} />
       </div>
     </section>
@@ -114,19 +115,19 @@ function RoundTable({ round, checks = [], today, showChecks, highlight }) {
   );
 }
 
-function StudentDuties() {
+function StudentDuties({ kind }) {
   const { user } = useAuth();
   const { classId } = useCurrentClass();
   const rounds = useRounds(classId, { teacher: false });
   const checks = useChecks(classId, { uid: user.uid });
   const today = dateInt();
   if (rounds === undefined) return <div className="muted">불러오는 중…</div>;
-  const cur = ['role', 'clean'].map((k) => [k, currentRound(rounds, k, today)]).filter(([, r]) => r);
-  if (!cur.length) return <section className="panel empty"><ClipboardList size={32} strokeWidth={1.5} /><p>아직 공개된 역할·청소 배정이 없어요.</p></section>;
+  const cur = [kind].map((k) => [k, currentRound(rounds, k, today)]).filter(([, r]) => r);
+  if (!cur.length) return <section className="panel empty"><ClipboardList size={32} strokeWidth={1.5} /><p>아직 공개된 {KINDS[kind].label} 배정이 없어요.</p></section>;
   return (
     <>
       <section className="panel">
-        <h2><ClipboardList size={18} className="h-icon" /> 내 역할·청소</h2>
+        <h2><ClipboardList size={18} className="h-icon" /> {kind === 'role' ? '내 역할' : '내 청소'}</h2>
         <div className="duty-mine-row">{cur.map(([k, r]) => <MyDuty key={k} kind={k} round={r} checks={checks} />)}</div>
       </section>
       {cur.map(([k, r]) => (
@@ -334,27 +335,29 @@ function BoardTab({ kind, roster, rounds }) {
 }
 
 // ── 교사: 공평 점검 ──
-function FairTab({ roster, rounds }) {
+function FairTab({ roster, rounds, kinds }) {
   const { classId } = useCurrentClass();
   const checks = useChecks(classId);
   const today = dateInt();
-  const role = loadOf(rounds, 'role');
+  const useRole = kinds.includes('role');
+  const role = useRole ? loadOf(rounds, 'role') : {};
   const clean = loadOf(rounds, 'clean');
   // 했어요 비율: 맡은 기간의 (오늘까지) 평일 수 대비 체크 수
   const rate = useMemo(() => {
     const due = {}, got = {};
-    rounds.filter((r) => r.published && r.from <= today).forEach((r) => {
+    rounds.filter((r) => r.published && r.from <= today && kinds.includes(r.kind)).forEach((r) => {
       const days = weekdaysSoFar(r, today);
       Object.values(r.assign ?? {}).flat().forEach((u) => (due[u] = (due[u] ?? 0) + days));
     });
-    checks.forEach((c) => (got[c.uid] = (got[c.uid] ?? 0) + 1));
+    const ok = new Set(rounds.filter((r) => kinds.includes(r.kind)).map((r) => r.id));
+    checks.filter((c) => ok.has(c.roundId)).forEach((c) => (got[c.uid] = (got[c.uid] ?? 0) + 1));
     return Object.fromEntries(roster.map((s) => [s.uid, due[s.uid] ? Math.round(((got[s.uid] ?? 0) / due[s.uid]) * 100) : null]));
-  }, [rounds, checks, roster, today]);
+  }, [rounds, checks, roster, today, kinds]);
   const total = (u) => (role[u]?.points ?? 0) + (clean[u]?.points ?? 0);
   const totals = roster.map((s) => total(s.uid));
   const avg = totals.length ? totals.reduce((a, b) => a + b, 0) / totals.length : 0;
   const rows = byId(roster);
-  if (!rounds.length) return <p className="muted">아직 배정이 없어요.</p>;
+  if (!rounds.some((r) => kinds.includes(r.kind))) return <p className="muted">아직 배정이 없어요.</p>;
   return (
     <>
       <p className="muted small">
@@ -363,7 +366,7 @@ function FairTab({ roster, rounds }) {
       </p>
       <div className="table-wrap">
         <table className="duty-fair">
-          <thead><tr><th>학번</th><th>이름</th><th>1인 1역</th><th>청소</th><th>합계</th><th>힘듦</th><th>가벼움</th><th>했어요</th></tr></thead>
+          <thead><tr><th>학번</th><th>이름</th>{useRole && <th>1인 1역</th>}<th>청소</th>{useRole && <th>합계</th>}<th>힘듦</th><th>가벼움</th><th>했어요</th></tr></thead>
           <tbody>
             {rows.map((s) => {
               const tt = total(s.uid);
@@ -372,8 +375,9 @@ function FairTab({ roster, rounds }) {
               return (
                 <tr key={s.uid}>
                   <td>{s.studentId}</td><td>{s.displayName}</td>
-                  <td>{role[s.uid]?.points ?? 0}</td><td>{clean[s.uid]?.points ?? 0}</td>
-                  <td><b>{tt}</b> {diff >= Math.max(3, avg * 0.3) ? '🔺' : diff <= -Math.max(3, avg * 0.3) ? '🔻' : ''}</td>
+                  {useRole && <td>{role[s.uid]?.points ?? 0}</td>}
+                  <td>{useRole ? (clean[s.uid]?.points ?? 0) : <><b>{tt}</b> {diff >= Math.max(3, avg * 0.3) ? '🔺' : diff <= -Math.max(3, avg * 0.3) ? '🔻' : ''}</>}</td>
+                  {useRole && <td><b>{tt}</b> {diff >= Math.max(3, avg * 0.3) ? '🔺' : diff <= -Math.max(3, avg * 0.3) ? '🔻' : ''}</td>}
                   <td>{(role[s.uid]?.heavy ?? 0) + (clean[s.uid]?.heavy ?? 0)}회</td>
                   <td>{(role[s.uid]?.light ?? 0) + (clean[s.uid]?.light ?? 0)}회</td>
                   <td className={r !== null && r < 50 ? 'bad' : ''}>{r === null ? '-' : `${r}%`}</td>
@@ -387,42 +391,44 @@ function FairTab({ roster, rounds }) {
   );
 }
 
-function TeacherDuties() {
+function TeacherDuties({ kind, roleOn }) {
   const { classId } = useCurrentClass();
   const { students } = useStudents();
   const roster = useMemo(() => students.filter((s) => s.classId === classId), [students, classId]);
   const rounds = useRounds(classId, { teacher: true });
-  const [tab, setTab] = useState('role');
+  const [tab, setTab] = useState('board');
   if (rounds === undefined) return <div className="muted">불러오는 중…</div>;
   return (
     <section className="panel">
       <div className="panel-head">
-        <h2><ClipboardList size={18} className="h-icon" /> 역할·청소</h2>
+        <h2><ClipboardList size={18} className="h-icon" /> {KINDS[kind].label}</h2>
         <div className="tabs" role="tablist">
-          {[['role', '1인 1역'], ['clean', '청소 당번'], ['fair', '공평 점검']].map(([k, v]) => (
+          {[['board', '배정'], ['fair', '공평 점검']].map(([k, v]) => (
             <button key={k} role="tab" aria-selected={tab === k} className={`tab ${tab === k ? 'on' : ''}`} onClick={() => setTab(k)}>{v}</button>
           ))}
         </div>
       </div>
       {roster.length === 0 ? <p className="muted">이 반에 학생이 없어요.</p>
-        : tab === 'fair' ? <FairTab roster={roster} rounds={rounds} />
-          : <BoardTab key={`${classId}-${tab}`} kind={tab} roster={roster} rounds={rounds} />}
+        : tab === 'fair' ? <FairTab roster={roster} rounds={rounds} kinds={roleOn ? ['role', 'clean'] : ['clean']} />
+          : <BoardTab key={`${classId}-${kind}`} kind={kind} roster={roster} rounds={rounds} />}
     </section>
   );
 }
 
 export default function DutiesPage() {
   const { isTeacher } = useAuth();
+  const { kind } = useParams();
   const opts = useOptions();
+  if (kind !== 'role' && kind !== 'clean') return <Navigate to="/duties/clean" replace />;
   if (opts === undefined) return <div className="muted">불러오는 중…</div>;
-  if (!opts.duties) {
+  if (kind === 'role' && !opts.duties) {
     return isTeacher ? (
       <section className="panel empty">
         <ClipboardList size={32} strokeWidth={1.5} />
-        <p>1인 1역·청소 당번 기능이 꺼져 있어요.</p>
+        <p>1인 1역 기능이 꺼져 있어요.</p>
         <Link className="btn primary" to="/teacher/options">설정 → 기능 켜기·끄기에서 켜기</Link>
       </section>
     ) : <Navigate to="/" replace />;
   }
-  return <ClassGate>{isTeacher ? <TeacherDuties /> : <StudentDuties />}</ClassGate>;
+  return <ClassGate>{isTeacher ? <TeacherDuties key={kind} kind={kind} roleOn={!!opts.duties} /> : <StudentDuties kind={kind} />}</ClassGate>;
 }

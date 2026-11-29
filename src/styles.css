@@ -479,7 +479,7 @@ input[type='date'], input[type='month'], input[type='time'], input[type='number'
 .seat.blocked { background: repeating-linear-gradient(45deg, var(--field), var(--field) 6px, transparent 6px, transparent 12px); border-style: dashed; }
 .seat.selected { outline: 3px solid var(--accent); outline-offset: -1px; background: var(--primary-soft); }
 .seat.mine { background: var(--primary); border-color: var(--primary); color: #fff; }
-.seat.mine .seat-id { color: #d1fae5; }
+.seat.mine .seat-id { color: rgb(255 255 255 / 0.8); }
 .seat:disabled { cursor: default; }
 .seat-name { font-weight: 700; font-size: 0.95rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
 .seat-id { font-size: 0.75rem; color: var(--muted); }
@@ -534,10 +534,10 @@ input[type='date'], input[type='month'], input[type='time'], input[type='number'
 .tt td > span { display: block; }
 .tt-s { font-weight: 600; }
 .tt th.today { background: var(--primary-soft); color: var(--primary-text); }
-.tt td.today { background: #f7fdf9; }
+.tt td.today { background: var(--primary-soft); }
 .tt tr.now-row th.tt-p { color: var(--primary-text); }
 .tt td.now { background: var(--primary); color: #fff; }
-.tt td.now .muted { color: #d1fae5; }
+.tt td.now .muted { color: rgb(255 255 255 / 0.8); }
 .tt.edit input { width: 100%; padding: 6px; font-size: 0.88rem; text-align: center; }
 .tt.edit .tt-room { margin-top: 4px; font-size: 0.78rem; padding: 4px; }
 .today-tt { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
@@ -820,3 +820,9 @@ input[type='date'], input[type='month'], input[type='time'], input[type='number'
 .option-list { list-style: none; padding: 0; margin: 12px 0 0; display: grid; gap: 10px; }
 .option-row { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border: 1px solid var(--line, #e5e7eb); border-radius: 12px; cursor: pointer; }
 .option-row input[type=checkbox] { width: 20px; height: 20px; margin-top: 2px; flex: none; }
+
+/* 색 테마 고르기 */
+.theme-pick { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+.theme-btn { display: inline-flex; align-items: center; gap: 6px; padding: 8px 12px; border-radius: 10px; border: 2px solid var(--border); cursor: pointer; font-size: 0.9rem; color: #18181b; }
+.theme-btn.on { border-color: var(--primary); box-shadow: 0 0 0 2px var(--primary-soft); font-weight: 600; }
+.theme-dot { width: 16px; height: 16px; border-radius: 50%; flex: none; }

@@ -31,11 +31,12 @@ import {
   MessageCircleWarning,
   Palette,
   ToggleRight,
+  Sparkles,
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { InstallButton } from './InstallApp';
 import { useBadgeEffects, useBadges } from '../badges';
-import { useBrand } from '../brand';
+import { applyTheme, clearTheme, useBrand } from '../brand';
 import { useOptions } from '../options';
 import LiveBar from './LiveBar';
 import { FEATURES } from '../features';
@@ -72,7 +73,8 @@ function buildSections({ isTeacher, isAdmin, hasPassword, opts }) {
       items: [
         { to: '/attendance', label: isTeacher ? '출결' : '출석 체크', icon: CalendarCheck },
         { to: '/seating', label: isTeacher ? '자리 배치' : '자리표', icon: Armchair },
-        ...(opts.duties ? [{ to: '/duties', label: isTeacher ? '역할·청소' : '내 역할·청소', icon: ClipboardList }] : []),
+        ...(opts.duties ? [{ to: '/duties/role', label: isTeacher ? '1인 1역' : '내 역할', icon: ClipboardList }] : []),
+        { to: '/duties/clean', label: isTeacher ? '청소 당번' : '내 청소', icon: Sparkles },
         { to: '/relations', label: isTeacher ? '교우 관계' : '친구 조사', icon: Network },
       ],
     },
@@ -100,7 +102,7 @@ function buildSections({ isTeacher, isAdmin, hasPassword, opts }) {
   }
   const settingItems = [];
   if (isTeacher) settingItems.push({ to: '/teacher/options', label: '기능 켜기·끄기', icon: ToggleRight });
-  if (isTeacher) settingItems.push({ to: '/teacher/brand', label: '사이트 이름·로고', icon: Palette });
+  if (isTeacher) settingItems.push({ to: '/teacher/brand', label: '사이트 이름·로고·색', icon: Palette });
   if (isTeacher) settingItems.push({ to: '/teacher/school', label: '학교 설정 (나이스)', icon: School });
   if (isAdmin) settingItems.push({ to: '/teacher/invites', label: '선생님 초대', icon: Ticket });
   if (hasPassword) settingItems.push({ to: '/change-password', label: '비밀번호 변경', icon: KeyRound });
@@ -114,7 +116,7 @@ export function usePageTitle() {
   const { pathname } = useLocation();
   if (pathname.startsWith('/teacher/classes')) return '반 관리';
   if (pathname.startsWith('/teacher/school')) return '학교 설정';
-  if (pathname.startsWith('/teacher/brand')) return '사이트 이름·로고';
+  if (pathname.startsWith('/teacher/brand')) return '사이트 이름·로고·색';
   if (pathname.startsWith('/teacher/invites')) return '선생님 초대';
   if (pathname.startsWith('/notices')) return '알림장';
   if (pathname.startsWith('/polls')) return '설문·투표';
@@ -123,7 +125,8 @@ export function usePageTitle() {
   if (pathname.startsWith('/checkin')) return '출석';
   if (pathname.startsWith('/seating')) return '자리표';
   if (pathname.startsWith('/relations')) return '교우 관계';
-  if (pathname.startsWith('/duties')) return '역할·청소';
+  if (pathname.startsWith('/duties/role')) return '1인 1역';
+  if (pathname.startsWith('/duties')) return '청소 당번';
   if (pathname === '/teacher/options') return '기능 켜기·끄기';
   if (pathname.startsWith('/feedback')) return '오류·건의';
   if (pathname.startsWith('/info')) return '기초 조사';
@@ -164,6 +167,8 @@ export default function AppLayout() {
   const totalBadge = Object.values(badges).reduce((a, b) => a + b, 0);
   const brand = useBrand(); // 선생님이 정한 사이트 이름·로고
   useBadgeEffects(totalBadge, brand.name);
+  useEffect(() => { applyTheme(brand.theme); }, [brand.theme]);
+  useEffect(() => clearTheme, []);
   const badgeOf = (items) => items.reduce((n, i) => n + (badges[i.to] ?? 0), 0);
 
   // 검색어로 메뉴 걸러내기
