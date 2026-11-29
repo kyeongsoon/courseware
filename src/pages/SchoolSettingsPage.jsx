@@ -66,11 +66,24 @@ export default function SchoolSettingsPage() {
         <span className="row nowrap"><KeyRound size={16} /> 나이스 API 키</span>
         <input value={key} onChange={(e) => setKey(e.target.value)} placeholder="나이스 포털에서 발급받은 인증키" autoComplete="off" spellCheck={false} />
       </label>
-      <p className="muted small">
-        키가 없으면 한 번에 5건까지만 받아져요.{' '}
-        <a href="https://open.neis.go.kr/portal/guide/actKeyPage.do" target="_blank" rel="noopener noreferrer">나이스 포털에서 키 발급받기 <ExternalLink size={12} /></a>
-        {' '}(회원가입 → 마이페이지 → 인증키 신청, 무료)
-      </p>
+      <p className="muted small">키가 없으면 한 번에 5건까지만 받아져요. 키는 무료이고 몇 분이면 받을 수 있어요.</p>
+      <details className="key-guide" open={!saved?.apiKey}>
+        <summary>나이스 API 키 받는 방법</summary>
+        <ol>
+          <li>
+            <a href="https://open.neis.go.kr/portal/mainPage.do" target="_blank" rel="noopener noreferrer">나이스 교육정보 개방 포털 <ExternalLink size={12} /></a>에
+            들어가 오른쪽 위 <b>로그인</b>을 눌러요. 따로 회원가입 없이 <b>구글·카카오·네이버</b> 계정으로 로그인하면 돼요.
+          </li>
+          <li>
+            위 메뉴 <b>활용가이드 → 인증키 신청</b>으로 가거나, 로그인한 채로{' '}
+            <a href="https://open.neis.go.kr/portal/myPage/actKeyPage.do?tabIdx=1" target="_blank" rel="noopener noreferrer">인증키 발급 화면 <ExternalLink size={12} /></a>을 눌러요.
+          </li>
+          <li>신청서에 활용 용도를 <b>교육</b> 등으로 고르고, 내용에 <i>"학급 운영 사이트에서 학사일정·시간표 조회"</i>처럼 짧게 적은 뒤 신청해요.</li>
+          <li>발급된 인증키(영문·숫자가 섞인 긴 글자)를 <b>복사</b>해서 위 <b>나이스 API 키</b> 칸에 붙여 넣어요. 나중에도 포털의 인증키 발급 내역에서 다시 볼 수 있어요.</li>
+          <li>아래에서 우리 학교를 찾아 고르고 <b>저장</b>하면 끝이에요.</li>
+        </ol>
+        <p className="muted small">키는 비밀번호처럼 다른 사람과 나누지 마세요. 이 사이트에서는 선생님 본인만 볼 수 있게 저장돼요. 포털 화면이 바뀌었으면 포털의 '활용가이드'를 참고하세요.</p>
+      </details>
 
       <form className="row" onSubmit={onSearch}>
         <input className="grow" value={name} onChange={(e) => setName(e.target.value)} placeholder="학교 이름 (예: 서울고등학교)" aria-label="학교 이름" />
