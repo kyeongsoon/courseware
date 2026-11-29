@@ -8,6 +8,7 @@ import { useCurrentClass } from '../contexts/ClassContext';
 import ClassGate from '../components/ClassGate';
 import { DAY_NAMES, cellAt, emptyTimetable, nowSlot, resizeTimetable, saveTimetable, useEvents, useTimetable } from '../schedule';
 import { UpcomingList } from './CalendarPage';
+import MealCard from '../components/MealCard';
 
 // 1분마다 '지금 교시' 다시 계산
 function useNow() {
@@ -225,6 +226,7 @@ export function TodayBoard() {
         </div>
         <UpcomingList events={events} days={14} limit={5} />
       </section>
+      <MealCard />
     </div>
   );
 }
