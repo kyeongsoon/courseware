@@ -788,3 +788,20 @@ input[type='date'], input[type='month'], input[type='time'], input[type='number'
 .shell.collapsed .nav-badge { position: absolute; top: 4px; right: 8px; min-width: 16px; height: 16px; font-size: 0.65rem; padding: 0 4px; }
 .menu-btn { position: relative; }
 .menu-dot { position: absolute; top: 6px; right: 6px; width: 9px; height: 9px; border-radius: 50%; background: var(--error); box-shadow: 0 0 0 2px var(--bg); }
+
+/* ── 오류·건의 ── */
+.fb-form { display: flex; flex-direction: column; gap: 10px; max-width: 760px; }
+.fb-form .seg { align-self: flex-start; }
+.fb-form .seg-btn { display: inline-flex; align-items: center; gap: 5px; }
+.fb-attach { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.fb-file { position: relative; overflow: hidden; cursor: pointer; }
+.fb-file input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.fb-thumbs { display: flex; gap: 8px; flex-wrap: wrap; }
+.fb-thumb { position: relative; width: 120px; height: 90px; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; padding: 0; background: var(--field); cursor: zoom-in; }
+.fb-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.fb-remove { position: absolute; top: 4px; right: 4px; width: 22px; height: 22px; border-radius: 50%; border: none; background: rgba(0, 0, 0, 0.6); color: #fff; display: grid; place-items: center; cursor: pointer; }
+.lightbox img { max-width: 94vw; max-height: 90vh; border-radius: 10px; background: #fff; }
+.nav-bottom .nav-item { position: relative; }
+.nav-bottom .nav-badge { position: absolute; top: 2px; right: 10%; min-width: 16px; height: 16px; font-size: 0.65rem; padding: 0 4px; }
+.fb-form .seg-btn.on { background: var(--primary-soft); color: var(--primary-text); font-weight: 600; }
+.fb-file { display: inline-flex; flex-direction: row; align-items: center; gap: 6px; }

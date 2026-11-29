@@ -540,6 +540,44 @@ service cloud.firestore {
       allow delete: if ownsClass(resource.data.classId);
     }
 
+    // ───── 앱 오류·건의 (관리자에게) ─────
+    // 쓴 사람은 자기 글과 답변을, 관리자는 모든 글을 봄. 답변·상태는 관리자만
+    match /feedback/{feedbackId} {
+      function validFeedback() {
+        let d = request.resource.data;
+        return d.keys().hasOnly(['uid', 'name', 'role', 'kind', 'title', 'body', 'where', 'device', 'imageCount', 'status', 'reply', 'createdAt'])
+          && d.uid == request.auth.uid
+          && d.name == me().get('displayName', '') && d.role == me().get('role', '')
+          && d.kind in ['bug', 'idea', 'etc']
+          && isStr(d.title, 1, 80) && isStr(d.body, 1, 3000) && isStr(d.where, 0, 100) && isStr(d.device, 0, 100)
+          && d.imageCount is int && d.imageCount >= 0 && d.imageCount <= 3
+          && d.status == 'new' && d.reply == ''
+          && d.createdAt == request.time;
+      }
+      allow read: if isAdmin() || (signedIn() && resource.data.uid == request.auth.uid);
+      allow create: if signedIn() && validFeedback();
+      allow update: if isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'reply', 'updatedAt'])
+        && request.resource.data.status in ['new', 'doing', 'done']
+        && isStr(request.resource.data.reply, 0, 2000);
+      allow delete: if isAdmin() || (signedIn() && resource.data.uid == request.auth.uid && resource.data.status == 'new');
+
+      // 첨부 그림 (줄인 그림을 문서에, 한 장 0.7MB까지, 글마다 3장까지)
+      match /images/{imageId} {
+        function post() {
+          return get(/databases/$(database)/documents/feedback/$(feedbackId)).data;
+        }
+        allow read: if isAdmin() || (signedIn() && post().uid == request.auth.uid);
+        allow create: if signedIn() && post().uid == request.auth.uid
+          && imageId in ['0', '1', '2'] && int(imageId) < post().imageCount
+          && request.resource.data.keys().hasOnly(['index', 'data'])
+          && request.resource.data.index == int(imageId)
+          && request.resource.data.data is string && request.resource.data.data.size() <= 700000
+          && request.resource.data.data.matches('^data:image/(webp|jpeg|png);base64,.*');
+        allow delete: if isAdmin() || (signedIn() && post().uid == request.auth.uid && post().status == 'new');
+      }
+    }
+
     // ───── 학급운영: 일정 ─────
 
     // 학급 달력 일정: 교사가 쓰고 그 반 학생이 봄
