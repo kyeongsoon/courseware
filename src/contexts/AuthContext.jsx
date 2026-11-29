@@ -8,7 +8,7 @@ import {
   EmailAuthProvider,
   signOut,
 } from 'firebase/auth';
-import { doc, getDoc, setDoc, updateDoc, onSnapshot, serverTimestamp } from 'firebase/firestore';
+import { doc, getDoc, updateDoc, onSnapshot, serverTimestamp } from 'firebase/firestore';
 import { auth, db, googleProvider } from '../firebase';
 import { loginIdToEmail } from '../studentAccounts';
 
@@ -20,27 +20,17 @@ const AuthContext = createContext(null);
  *   uid, email, displayName,
  *   loginId: '30215',            // 교사가 만든 학생 계정의 로그인 아이디
  *   studentId: '30215' | null,   // 학번 (학년+반+번호)
- *   role: 'student' | 'teacher', // 교사 권한은 콘솔에서 직접 부여
+ *   role: 'student' | 'teacher', // 교사는 초대 코드로 가입 (inviteCode), admin: true 면 초대 코드를 만들 수 있음
  *   mustChangePassword: boolean, // 교사가 준 초기 비밀번호를 아직 안 바꿨으면 true
  *   createdBy, createdAt, lastLoginAt
  * }
  */
-async function ensureUserDoc(user, extra = {}) {
+// 로그인 기록만 남김. 계정 문서는 만들지 않음:
+// 학생 계정은 교사가 만들고, 교사는 Google 로그인 뒤 초대 코드로 가입 (invites.js)
+async function ensureUserDoc(user) {
   const ref = doc(db, 'users', user.uid);
   const snap = await getDoc(ref);
-  if (!snap.exists()) {
-    await setDoc(ref, {
-      uid: user.uid,
-      email: user.email,
-      displayName: extra.displayName ?? user.displayName ?? '',
-      studentId: extra.studentId ?? null,
-      role: 'student', // 보안 규칙상 스스로는 student 로만 생성 가능
-      createdAt: serverTimestamp(),
-      lastLoginAt: serverTimestamp(),
-    });
-  } else {
-    await updateDoc(ref, { lastLoginAt: serverTimestamp() });
-  }
+  if (snap.exists()) await updateDoc(ref, { lastLoginAt: serverTimestamp() });
 }
 
 export function AuthProvider({ children }) {
@@ -109,6 +99,7 @@ export function AuthProvider({ children }) {
     profile,
     loading,
     isTeacher: profile?.role === 'teacher',
+    isAdmin: profile?.role === 'teacher' && profile?.admin === true,
     loginWithGoogle,
     loginWithId,
     changePassword,

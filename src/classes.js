@@ -5,7 +5,6 @@ import {
   deleteDoc,
   doc,
   onSnapshot,
-  orderBy,
   query,
   serverTimestamp,
   updateDoc,
@@ -14,7 +13,8 @@ import {
   arrayRemove,
   writeBatch,
 } from 'firebase/firestore';
-import { db } from './firebase';
+import { auth, db } from './firebase';
+import { useAuth } from './contexts/AuthContext';
 
 /**
  * classes/{classId}
@@ -23,28 +23,43 @@ import { db } from './firebase';
  */
 
 // 반 목록 실시간 구독 (이름순)
+// - 교사: 내가 만든 반만 (교사마다 자기 반만 봄)
+// - 학생: 내 반 하나
 export function useClasses(enabled = true) {
+  const { user, profile, isTeacher } = useAuth();
   const [classes, setClasses] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const uid = user?.uid;
+  const myClass = profile?.classId ?? null;
 
   useEffect(() => {
-    if (!enabled) {
+    if (!enabled || !uid || !profile) {
       setClasses([]);
+      setLoading(!profile && !!uid);
       return undefined;
     }
-    return onSnapshot(
-        query(collection(db, 'classes'), orderBy('name')),
-        (snap) => {
-          setClasses(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
-          setLoading(false);
-        },
-        (err) => {
-          setError(err.code ?? err.message);
-          setLoading(false);
-        },
-      );
-  }, [enabled]);
+    const fail = (err) => {
+      setError(err.code ?? err.message);
+      setLoading(false);
+    };
+    if (isTeacher) {
+      return onSnapshot(query(collection(db, 'classes'), where('teacherUid', '==', uid)), (snap) => {
+        setClasses(snap.docs.map((d) => ({ id: d.id, ...d.data() })).sort((x, y) => x.name.localeCompare(y.name, 'ko', { numeric: true })));
+        setLoading(false);
+      }, fail);
+    }
+    if (!myClass) {
+      setClasses([]);
+      setLoading(false);
+      return undefined;
+    }
+    return onSnapshot(doc(db, 'classes', myClass), (snap) => {
+      setClasses(snap.exists() ? [{ id: snap.id, ...snap.data() }] : []);
+      setLoading(false);
+    }, fail);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [enabled, uid, isTeacher, myClass, !!profile]);
 
   return { classes, loading, error };
 }
@@ -80,10 +95,12 @@ export async function assignStudents(uids, classId) {
 // 이 반에 공개돼 있던 차시에서도 반을 빼서, 지운 반이 공개 목록에 남지 않게 함
 export async function deleteClass(classId, memberUids) {
   await assignStudents(memberUids, null);
-  const opened = await getDocs(query(collection(db, 'lessons'), where('openClassIds', 'array-contains', classId)));
-  for (let i = 0; i < opened.docs.length; i += 450) {
+  // 내 차시 중 이 반에 공개된 것 (교사마다 자기 차시만 읽을 수 있어 teacherUid 로 찾음)
+  const mine = await getDocs(query(collection(db, 'lessons'), where('teacherUid', '==', auth.currentUser.uid)));
+  const opened = mine.docs.filter((d) => (d.data().openClassIds ?? []).includes(classId));
+  for (let i = 0; i < opened.length; i += 450) {
     const batch = writeBatch(db);
-    opened.docs.slice(i, i + 450).forEach((d) => batch.update(d.ref, { openClassIds: arrayRemove(classId) }));
+    opened.slice(i, i + 450).forEach((d) => batch.update(d.ref, { openClassIds: arrayRemove(classId) }));
     await batch.commit();
   }
   await deleteDoc(doc(db, 'classes', classId));

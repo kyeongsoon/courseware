@@ -67,14 +67,18 @@ firebase use --add
 firebase deploy --only firestore:rules
 ```
 
-## 4. 교사 계정 만들기
+## 4. 교사 계정 (여러 선생님이 각자 자기 반만)
 
-1. 앱에서 **Google 계정으로 로그인**합니다. (Google 대신 이메일을 쓰려면 Firebase 콘솔 → Authentication → 사용자 추가로 먼저 만든 뒤, 아이디 칸에 이메일을 입력해 로그인)
-2. 이 시점엔 `role: "student"` 로 만들어져 프로필 입력 화면이 보입니다. 그대로 두고,
-3. Firebase 콘솔 → Firestore → `users` → 내 문서에서 `role` 값을 `teacher`로 수정합니다.
-4. 새로고침 없이 바로 대시보드로 넘어가고 **교사용 페이지** 링크가 나타납니다.
+**첫 번째(관리자) 교사**: 사이트를 처음 만든 선생님. 이미 쓰던 사이트라면 배포할 때 자동 이전 스크립트(`scripts/migrate.mjs`)가 지금 교사를 **관리자**로 지정하고, 기존 학생·반·나이스 설정을 그 교사 것으로 옮깁니다.
+새로 설치하는 경우에는 Firebase 콘솔 → Firestore → `users`에 내 문서를 만들고 `role: "teacher"`, `admin: true`를 넣습니다.
 
-> 보안 규칙상 학생은 자기 `role`을 바꿀 수 없습니다. 교사 지정은 콘솔에서만 가능합니다.
+**다른 선생님 초대 (1인 1코드)**
+1. 관리자: 사이드바 **설정 → 선생님 초대**에서 메모(예: 박선생님)를 쓰고 **초대 코드 만들기** → 코드(예: `ABCDE-23456`) 또는 **가입 링크**를 복사해 전달. 코드는 **한 번만** 쓸 수 있고 **14일** 뒤 만료되며, 쓰기 전엔 취소할 수 있습니다.
+2. 받은 선생님: 로그인 화면의 **Google 계정으로 로그인 · 가입** → 이름과 초대 코드 입력 → 교사 계정이 만들어집니다. (가입 링크로 들어오면 코드가 미리 채워짐)
+3. 관리자 화면에 '가입함'과 가입한 선생님 이름·이메일이 남습니다.
+
+**교사마다 분리되는 것**: 반, 학생 계정, 알림장·설문·상담, 출결·QR, 자리표, 역할·청소, 교우관계, 달력·시간표, 학교 설정(나이스 키)까지 **자기가 만든 반·학생 것만** 보고 고칠 수 있습니다(보안 규칙으로 막음).
+초대 코드 없이 Google로 로그인하면 아무것도 할 수 없고, 학생 계정은 교사만 만들 수 있습니다.
 
 ## 5. 학생 계정 만들기 (교사)
 
@@ -211,7 +215,7 @@ firebase deploy --only firestore:rules
 1. [나이스 포털](https://open.neis.go.kr/portal/guide/actKeyPage.do)에서 회원가입 → 인증키 신청(무료)으로 API 키를 받습니다.
    키가 없으면 한 번에 5건까지만 받아져서 실제로는 키가 필요합니다.
 2. 사이드바 **설정 → 학교 설정 (나이스)** 에서 API 키를 넣고, 학교 이름으로 찾아 고른 뒤 **저장**합니다.
-   키와 학교 정보는 Firestore `settings/school` 에 저장되고 **교사만** 읽을 수 있습니다 (사이트 코드에 들어가지 않음).
+   키와 학교 정보는 Firestore `schoolSettings/{교사}` 에 저장되고 **그 교사만** 읽을 수 있습니다 (사이트 코드에 들어가지 않음). 매일 아침 자동 갱신도 교사마다 자기 반에만 합니다.
 3. **학급 달력 → 나이스 학사일정**: 기간(기본은 올해 학년도 3월~2월)을 고르고 **나이스에서 불러오기** → 미리보기 → **달력에 넣기**.
    - 반 이름(예: `3학년 1반`)에서 학년을 읽어 그 학년 일정과 전교 일정만 가져옵니다. 토요휴업일은 기본으로 뺍니다.
    - 같은 이름의 연속된 날(주말 사이 포함)은 하나의 여러 날 일정으로 합칩니다. 이름에 고사·시험·평가가 있으면 '시험', 휴업·공휴일·재량은 '기타', 나머지는 '행사'.
@@ -358,9 +362,13 @@ seating/{classId}    // 자리표 (교사만 씀, 공개하면 그 반 학생이
 
 events/{id}          // 학급 달력 일정
   classId, title, type ('시험'|'수행평가'|'행사'|'과제'|'기타'), date, endDate, note, source ('neis'|없음), teacherUid, createdAt
-settings/school      // 나이스 연동 (교사만 읽고 씀)
+users/{uid}.createdBy // 학생을 만든(관리하는) 교사 — 교사는 자기 학생만 봄
+users/{uid}.inviteCode, admin // 교사: 가입에 쓴 초대 코드, 초대 코드를 만들 수 있는 관리자
+inviteCodes/{코드}    // 교사 초대 코드 (관리자만 만들고 봄, 1인 1회)
+  createdBy, memo, createdAt, expiresAt, usedBy, usedAt, usedEmail, usedName
+schoolSettings/{교사}  // 나이스 연동 (그 교사만 읽고 씀)
   atptCode, schoolCode, schoolName, kind, region, apiKey, autoSync(false면 자동 갱신 끔), updatedAt
-settings/neisSync    // 매일 아침 자동 갱신 결과 (GitHub Actions가 씀)
+neisSync/{교사}      // 매일 아침 자동 갱신 결과 (GitHub Actions가 씀, 그 교사만 읽음)
   at, ok, message, today, classes[{name, summary}]
 timetables/{classId} // 시간표
   days(5|6), periods(1~10), times['09:00-09:45', …], cells[ {s: 과목, r: 교실} | null ] (요일 먼저), neisWeek(자동 갱신한 주 월요일), teacherUid, updatedAt
@@ -414,9 +422,11 @@ src/
   pages/RelationsPage.jsx, components/RelationGraph.jsx  관계도 (d3-force 배치)
   pages/AttendancePage.jsx, SeatingPage.jsx
   schedule.js                 달력·시간표 데이터와 날짜 계산
-  neis.js                     나이스 연동 Firestore 쪽 (settings/school, 일정 가져오기)
+  neis.js                     나이스 연동 Firestore 쪽 (schoolSettings/{교사}, 일정 가져오기)
   neisCore.js, scheduleCore.js 나이스 호출·날짜·시간표 계산 (화면과 자동 갱신 스크립트가 같이 씀)
-scripts/neis-sync.mjs         매일 아침 나이스 자동 갱신 (GitHub Actions)
+scripts/neis-sync.mjs         매일 아침 나이스 자동 갱신 (GitHub Actions, 교사마다)
+scripts/migrate.mjs           한 교사용 → 여러 교사용 자료 이전 (배포할 때마다 실행, 몇 번 해도 안전)
+src/invites.js, pages/InvitesPage.jsx  교사 초대 코드 · 가입 (pages/ProfileSetupPage.jsx)
   pages/SchoolSettingsPage.jsx 학교 설정 (나이스 키·학교)
   pages/CalendarPage.jsx, TimetablePage.jsx (홈의 '오늘 시간표·다가오는 일정' 포함)
   pages/Notices*.jsx, Poll*.jsx, CounselPage.jsx

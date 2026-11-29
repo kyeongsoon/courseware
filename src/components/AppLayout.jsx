@@ -23,6 +23,7 @@ import {
   X,
   Network,
   ClipboardList,
+  Ticket,
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import LiveBar from './LiveBar';
@@ -40,7 +41,7 @@ function readCollapsed() {
 }
 
 /** 메뉴 구성: 역할에 따라 보이는 항목이 달라짐 */
-function buildSections({ isTeacher, hasPassword }) {
+function buildSections({ isTeacher, isAdmin, hasPassword }) {
   const classItems = [
     { to: '/', label: '홈', icon: LayoutGrid, end: true },
     { to: '/notices', label: '알림장', icon: Megaphone },
@@ -73,6 +74,7 @@ function buildSections({ isTeacher, hasPassword }) {
   }
   const settingItems = [];
   if (isTeacher) settingItems.push({ to: '/teacher/school', label: '학교 설정 (나이스)', icon: School });
+  if (isAdmin) settingItems.push({ to: '/teacher/invites', label: '선생님 초대', icon: Ticket });
   if (hasPassword) settingItems.push({ to: '/change-password', label: '비밀번호 변경', icon: KeyRound });
   if (settingItems.length) sections.push({ title: '설정', items: settingItems });
   return sections;
@@ -82,6 +84,7 @@ export function usePageTitle() {
   const { pathname } = useLocation();
   if (pathname.startsWith('/teacher/classes')) return '반 관리';
   if (pathname.startsWith('/teacher/school')) return '학교 설정';
+  if (pathname.startsWith('/teacher/invites')) return '선생님 초대';
   if (pathname.startsWith('/notices')) return '알림장';
   if (pathname.startsWith('/polls')) return '설문·투표';
   if (pathname.startsWith('/counsel')) return '상담';
@@ -108,7 +111,7 @@ export function usePageTitle() {
 }
 
 export default function AppLayout() {
-  const { user, profile, isTeacher, logout } = useAuth();
+  const { user, profile, isTeacher, isAdmin, logout } = useAuth();
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const title = usePageTitle();
@@ -118,7 +121,7 @@ export default function AppLayout() {
   const [q, setQ] = useState('');
 
   const hasPassword = user?.providerData.some((p) => p.providerId === 'password');
-  const sections = useMemo(() => buildSections({ isTeacher, hasPassword }), [isTeacher, hasPassword]);
+  const sections = useMemo(() => buildSections({ isTeacher, isAdmin, hasPassword }), [isTeacher, isAdmin, hasPassword]);
 
   // 검색어로 메뉴 걸러내기
   const filtered = useMemo(() => {

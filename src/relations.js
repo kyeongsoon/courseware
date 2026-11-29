@@ -84,8 +84,8 @@ export function createSurvey(classId, { title, questions, roster, conflictQ = fa
 
 export const setSurveyOpen = (id, open) => updateDoc(doc(db, 'relSurveys', id), { open });
 
-export async function deleteSurvey(id) {
-  const snap = await getDocs(query(collection(db, 'relResponses'), where('surveyId', '==', id)));
+export async function deleteSurvey(id, classId) {
+  const snap = await getDocs(query(collection(db, 'relResponses'), where('classId', '==', classId), where('surveyId', '==', id)));
   await Promise.all(snap.docs.map((d) => deleteDoc(d.ref)));
   await deleteDoc(doc(db, 'relSurveys', id));
 }

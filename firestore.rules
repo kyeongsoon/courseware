@@ -20,55 +20,105 @@ service cloud.firestore {
     function inClass(classId) {
       return signedIn() && myClassId() != null && myClassId() == classId;
     }
+    // 초대 코드 관리자 (users.admin == true, 처음 사이트를 만든 교사)
+    function isAdmin() {
+      return isTeacher() && me().get('admin', false) == true;
+    }
+    // 교사마다 자기 반만: 그 반을 만든 교사인지
+    function ownsClass(classId) {
+      return isTeacher() && classId is string
+        && exists(/databases/$(database)/documents/classes/$(classId))
+        && get(/databases/$(database)/documents/classes/$(classId)).data.teacherUid == request.auth.uid;
+    }
     // 학생이 자기 이름·학번을 사칭하지 못하게, 저장하는 이름이 자기 계정 정보와 같은지
     function isMyName(d) {
       return d.name == me().get('displayName', '') && d.studentId == me().get('studentId', '');
     }
 
     match /users/{uid} {
-      // 본인 문서 또는 교사만 읽기
-      allow get: if signedIn() && (request.auth.uid == uid || isTeacher());
-      allow list: if isTeacher();
+      // 본인, 또는 그 학생을 만든(관리하는) 교사만 읽기. 목록은 교사가 자기 학생만 (createdBy == 나)
+      allow get: if signedIn() && (request.auth.uid == uid || (isTeacher() && resource.data.get('createdBy', null) == request.auth.uid));
+      allow list: if isTeacher() && resource.data.get('createdBy', null) == request.auth.uid;
 
-      // 본인 문서 생성: 역할은 반드시 student
+      // 교사 가입: Google 로그인한 사람이 초대 코드로 자기 교사 문서를 만듦.
+      // 코드가 있고, 안 쓰였고, 기한 안이며, 같은 일괄 쓰기에서 코드에 '내가 씀' 표시를 해야 함
       allow create: if signedIn() && request.auth.uid == uid
-        && request.resource.data.role == 'student'
+        && request.resource.data.keys().hasOnly(['uid', 'email', 'displayName', 'role', 'inviteCode', 'createdAt', 'lastLoginAt'])
+        && request.resource.data.role == 'teacher'
         && request.resource.data.uid == uid
-        && request.resource.data.get('classId', null) == null;
+        && isStr(request.resource.data.displayName, 1, 30)
+        && request.resource.data.inviteCode is string
+        && exists(/databases/$(database)/documents/inviteCodes/$(request.resource.data.inviteCode))
+        && get(/databases/$(database)/documents/inviteCodes/$(request.resource.data.inviteCode)).data.usedBy == null
+        && request.time < get(/databases/$(database)/documents/inviteCodes/$(request.resource.data.inviteCode)).data.expiresAt
+        && getAfter(/databases/$(database)/documents/inviteCodes/$(request.resource.data.inviteCode)).data.usedBy == uid;
 
       // 본인 수정: 역할·소속 반·계정 정보는 변경 불가 (권한 상승·반 이동 방지)
       allow update: if signedIn() && request.auth.uid == uid
         && !request.resource.data.diff(resource.data).affectedKeys()
-              .hasAny(['role', 'uid', 'createdAt', 'classId', 'loginId', 'createdBy', 'deleted', 'deletedAt']);
+              .hasAny(['role', 'uid', 'createdAt', 'classId', 'loginId', 'createdBy', 'deleted', 'deletedAt', 'inviteCode', 'admin']);
 
-      // 교사가 학생 계정 문서를 대신 생성 (역할은 student 만 가능)
-      allow create: if isTeacher() && request.resource.data.role == 'student';
+      // 교사가 학생 계정 문서를 대신 생성: 역할은 student, 만든 사람은 나, 반은 없거나 내 반
+      allow create: if isTeacher() && request.resource.data.role == 'student'
+        && request.resource.data.createdBy == request.auth.uid
+        && (request.resource.data.get('classId', null) == null || ownsClass(request.resource.data.classId));
 
-      // 교사는 학생 정보 수정 가능, 삭제는 교사만
-      allow update, delete: if isTeacher();
+      // 교사는 자기 학생만 수정·삭제 (역할·만든 사람은 못 바꾸고, 반은 없거나 내 반으로만)
+      allow update: if isTeacher() && resource.data.get('createdBy', null) == request.auth.uid
+        && resource.data.role == 'student' && request.resource.data.role == 'student'
+        && request.resource.data.createdBy == request.auth.uid
+        && (request.resource.data.get('classId', null) == null || ownsClass(request.resource.data.classId));
+      allow delete: if isTeacher() && resource.data.get('createdBy', null) == request.auth.uid && resource.data.role == 'student';
     }
 
-    // 반(학급): 로그인한 누구나 읽기(학생이 자기 반 이름을 봄), 만들기·수정·삭제는 교사만
+    // 교사 초대 코드 (1인 1코드): 관리자 교사가 만들고 자기 것만 봄. 가입하는 사람은 '사용' 표시만
+    match /inviteCodes/{code} {
+      allow read: if isAdmin() && resource.data.createdBy == request.auth.uid;
+      allow create: if isAdmin()
+        && request.resource.data.keys().hasOnly(['createdBy', 'memo', 'createdAt', 'expiresAt', 'usedBy', 'usedAt', 'usedEmail', 'usedName'])
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.usedBy == null
+        && request.resource.data.expiresAt is timestamp
+        && isStr(request.resource.data.memo, 0, 40)
+        && code.matches('^[A-Z0-9]{5}-[A-Z0-9]{5}$');
+      allow delete: if isAdmin() && resource.data.createdBy == request.auth.uid && resource.data.usedBy == null;
+      // 사용: 아직 계정이 없는 사람이, 자기 교사 문서를 만드는 같은 일괄 쓰기 안에서만
+      allow update: if signedIn()
+        && resource.data.usedBy == null
+        && request.time < resource.data.expiresAt
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['usedBy', 'usedAt', 'usedEmail', 'usedName'])
+        && request.resource.data.usedBy == request.auth.uid
+        && request.resource.data.usedAt == request.time
+        && isStr(request.resource.data.usedName, 1, 30)
+        && !exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.inviteCode == code;
+    }
+
+    // 반(학급): 교사는 자기가 만든 반만, 학생은 자기 반만 읽음
     match /classes/{classId} {
-      allow read: if signedIn();
+      allow read: if (isTeacher() && resource.data.teacherUid == request.auth.uid) || inClass(classId);
       allow create: if isTeacher()
+        && request.resource.data.teacherUid == request.auth.uid
         && request.resource.data.name is string
         && request.resource.data.name.size() > 0
         && request.resource.data.name.size() <= 30;
-      allow update: if isTeacher()
+      allow update: if isTeacher() && resource.data.teacherUid == request.auth.uid
+        && request.resource.data.teacherUid == request.auth.uid
         && request.resource.data.name is string
         && request.resource.data.name.size() > 0
         && request.resource.data.name.size() <= 30;
-      allow delete: if isTeacher();
+      allow delete: if isTeacher() && resource.data.teacherUid == request.auth.uid;
     }
 
     // 단원: 제목은 학생도 봐야 하므로 로그인한 누구나 읽기, 쓰기는 교사만
     match /units/{unitId} {
       allow read: if signedIn();
       allow create, update: if isTeacher()
+        && request.resource.data.teacherUid == request.auth.uid
+        && (resource == null || resource.data.teacherUid == request.auth.uid)
         && isStr(request.resource.data.title, 1, 60)
         && request.resource.data.order is number;
-      allow delete: if isTeacher();
+      allow delete: if isTeacher() && resource.data.teacherUid == request.auth.uid;
     }
 
     // 차시: 교사는 전부, 학생은 자기 반에 공개된 차시만 읽기
@@ -94,26 +144,28 @@ service cloud.firestore {
           && get(livePath).data.active == true
           && get(livePath).data.lessonId == lessonId;
       }
-      allow read: if isTeacher()
+      allow read: if (isTeacher() && resource.data.get('teacherUid', null) == request.auth.uid)
         || (signedIn() && myClassId() != null
             && (myClassId() in resource.data.openClassIds || isLiveLessonForMyClass()));
-      allow create, update: if isTeacher() && validLesson();
-      allow delete: if isTeacher();
+      allow create, update: if isTeacher() && validLesson()
+        && request.resource.data.teacherUid == request.auth.uid
+        && (resource == null || resource.data.teacherUid == request.auth.uid);
+      allow delete: if isTeacher() && resource.data.teacherUid == request.auth.uid;
 
       // 슬라이드 그림: 차시를 볼 수 있는 사람만 보기, 교사만 올리기
       match /slides/{slideId} {
         function lessonData() {
           return get(/databases/$(database)/documents/lessons/$(lessonId)).data;
         }
-        allow read: if isTeacher()
+        allow read: if (isTeacher() && lessonData().teacherUid == request.auth.uid)
           || (signedIn() && myClassId() != null
               && (myClassId() in lessonData().openClassIds || isLiveLessonForMyClass()));
-        allow create, update: if isTeacher()
+        allow create, update: if isTeacher() && lessonData().teacherUid == request.auth.uid
           && request.resource.data.index is int
           && request.resource.data.image is string
           && request.resource.data.image.size() <= 1000000
           && request.resource.data.image.matches('^data:image/(webp|jpeg|png);base64,.*');
-        allow delete: if isTeacher();
+        allow delete: if isTeacher() && lessonData().teacherUid == request.auth.uid;
       }
     }
 
@@ -128,9 +180,10 @@ service cloud.firestore {
           && isStr(d.lessonId, 0, 100)
           && d.teacherUid == request.auth.uid;
       }
-      allow read: if isTeacher() || (signedIn() && myClassId() == classId);
-      allow create, update: if isTeacher() && validLive();
-      allow delete: if isTeacher();
+      allow get: if ownsClass(classId) || (signedIn() && myClassId() == classId);
+      allow list: if isTeacher() && resource.data.teacherUid == request.auth.uid;
+      allow create, update: if ownsClass(classId) && validLive();
+      allow delete: if ownsClass(classId);
 
       // 접속·손들기·다 했어요: 학생은 자기 문서만, 자기 반 수업에만 씀
       match /members/{uid} {
@@ -145,11 +198,11 @@ service cloud.firestore {
             && d.get('focused', true) is bool
             && d.get('awayCount', 0) is int && d.get('awayCount', 0) >= 0;
         }
-        allow read: if isTeacher() || (signedIn() && request.auth.uid == uid);
+        allow read: if ownsClass(classId) || (signedIn() && request.auth.uid == uid);
         allow create, update: if signedIn() && request.auth.uid == uid
           && myClassId() == classId && validMember();
         // 교사: 손 내리기, 새 수업 시작 때 지난 기록 지우기
-        allow update, delete: if isTeacher();
+        allow update, delete: if ownsClass(classId);
       }
     }
 
@@ -165,19 +218,23 @@ service cloud.firestore {
           && d.pinned is bool
           && d.teacherUid == request.auth.uid;
       }
-      allow read: if isTeacher() || inClass(resource.data.classId);
-      allow create, update: if isTeacher() && validNotice();
-      allow delete: if isTeacher();
+      allow read: if ownsClass(resource.data.classId) || inClass(resource.data.classId);
+      allow create: if ownsClass(request.resource.data.classId) && validNotice();
+      allow update: if ownsClass(resource.data.classId) && ownsClass(request.resource.data.classId) && validNotice();
+      allow delete: if ownsClass(resource.data.classId);
 
       // 읽음 확인: 학생은 자기 것만 한 번 기록, 교사는 전부 봄
       match /reads/{uid} {
-        allow read: if isTeacher() || (signedIn() && request.auth.uid == uid);
+        function noticeClass() {
+          return get(/databases/$(database)/documents/notices/$(noticeId)).data.classId;
+        }
+        allow read: if ownsClass(noticeClass()) || (signedIn() && request.auth.uid == uid);
         allow create: if signedIn() && request.auth.uid == uid
           && inClass(get(/databases/$(database)/documents/notices/$(noticeId)).data.classId)
           && request.resource.data.keys().hasOnly(['name', 'studentId', 'readAt'])
           && isMyName(request.resource.data)
           && request.resource.data.readAt == request.time;
-        allow delete: if isTeacher();
+        allow delete: if ownsClass(noticeClass());
       }
     }
 
@@ -197,9 +254,10 @@ service cloud.firestore {
       function pollData() {
         return get(/databases/$(database)/documents/polls/$(pollId)).data;
       }
-      allow read: if isTeacher() || inClass(resource.data.classId);
-      allow create, update: if isTeacher() && validPoll();
-      allow delete: if isTeacher();
+      allow read: if ownsClass(resource.data.classId) || inClass(resource.data.classId);
+      allow create: if ownsClass(request.resource.data.classId) && validPoll();
+      allow update: if ownsClass(resource.data.classId) && ownsClass(request.resource.data.classId) && validPoll();
+      allow delete: if ownsClass(resource.data.classId);
 
       // 응답: 학생은 자기 응답만, 마감 전까지 쓰고 고칠 수 있음. 익명 설문이면 이름을 저장하지 않음
       match /responses/{uid} {
@@ -217,9 +275,9 @@ service cloud.firestore {
             && ((poll.anonymous && d.keys().hasOnly(['choices', 'answeredAt']))
                 || (!poll.anonymous && d.keys().hasOnly(['choices', 'answeredAt', 'name', 'studentId']) && isMyName(d)));
         }
-        allow read: if isTeacher() || (signedIn() && request.auth.uid == uid);
+        allow read: if ownsClass(pollData().classId) || (signedIn() && request.auth.uid == uid);
         allow create, update: if signedIn() && request.auth.uid == uid && validResponse();
-        allow delete: if isTeacher();
+        allow delete: if ownsClass(pollData().classId);
       }
     }
 
@@ -238,15 +296,15 @@ service cloud.firestore {
           && d.reply == ''
           && d.createdAt == request.time;
       }
-      allow read: if isTeacher() || (signedIn() && resource.data.studentUid == request.auth.uid);
+      allow read: if ownsClass(resource.data.classId) || (signedIn() && resource.data.studentUid == request.auth.uid);
       allow create: if signedIn() && validRequest();
       // 교사: 상태와 답변만 바꿈
-      allow update: if isTeacher()
+      allow update: if ownsClass(resource.data.classId)
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'reply', 'updatedAt'])
         && request.resource.data.status in ['new', 'scheduled', 'done']
         && isStr(request.resource.data.reply, 0, 2000);
       // 학생은 아직 확인 전인 자기 신청만 취소, 교사는 삭제 가능
-      allow delete: if isTeacher()
+      allow delete: if ownsClass(resource.data.classId)
         || (signedIn() && resource.data.studentUid == request.auth.uid && resource.data.status == 'new');
     }
 
@@ -304,21 +362,22 @@ service cloud.firestore {
           && d.checkedAt == request.time
           && codeOk(d);
       }
-      allow read: if isTeacher() || (signedIn() && resource.data.uid == request.auth.uid);
-      allow create: if (isTeacher() && validByTeacher()) || (signedIn() && validCheckIn());
-      allow update: if isTeacher() && validByTeacher();
-      allow delete: if isTeacher();
+      allow read: if ownsClass(resource.data.classId) || (signedIn() && resource.data.uid == request.auth.uid);
+      allow create: if (ownsClass(request.resource.data.classId) && validByTeacher()) || (signedIn() && !isTeacher() && validCheckIn());
+      allow update: if ownsClass(resource.data.classId) && ownsClass(request.resource.data.classId) && validByTeacher();
+      allow delete: if ownsClass(resource.data.classId);
     }
 
     // 출석 코드: 교사 화면만 읽고 씀 (학생 출석 기록의 코드 확인은 위 규칙에서 get 으로)
     match /checkinCodes/{classId} {
-      allow read, write: if isTeacher();
+      allow read, write: if ownsClass(classId);
     }
 
     // 자리표: 반마다 하나. 교사가 만들고, 공개하면 그 반 학생이 봄
     match /seating/{classId} {
-      allow read: if isTeacher() || (inClass(classId) && resource.data.published == true);
-      allow write: if isTeacher()
+      allow read: if ownsClass(classId) || (inClass(classId) && resource.data.published == true);
+      allow delete: if ownsClass(classId);
+      allow create, update: if ownsClass(classId)
         && request.resource.data.rows is int && request.resource.data.rows >= 1 && request.resource.data.rows <= 12
         && request.resource.data.cols is int && request.resource.data.cols >= 1 && request.resource.data.cols <= 12
         && request.resource.data.cells is list
@@ -330,8 +389,9 @@ service cloud.firestore {
     // ───── 교우관계 조사 ─────
     // 조사 회차: 교사가 만들고 그 반 학생이 읽음 (질문, 친구를 고를 반 명단)
     match /relSurveys/{surveyId} {
-      allow read: if isTeacher() || inClass(resource.data.classId);
-      allow create, update: if isTeacher()
+      allow read: if ownsClass(resource.data.classId) || inClass(resource.data.classId);
+      allow create, update: if ownsClass(request.resource.data.classId)
+        && (resource == null || ownsClass(resource.data.classId))
         && isStr(request.resource.data.classId, 1, 100)
         && isStr(request.resource.data.title, 1, 40)
         && request.resource.data.questionIds is list
@@ -340,7 +400,7 @@ service cloud.firestore {
         && request.resource.data.maxPicks is int && request.resource.data.maxPicks >= 1 && request.resource.data.maxPicks <= 5
         && request.resource.data.roster is list && request.resource.data.roster.size() <= 60
         && request.resource.data.open is bool;
-      allow delete: if isTeacher();
+      allow delete: if ownsClass(resource.data.classId);
     }
     // 응답: 학생은 진행 중인 자기 반 조사에 자기 응답만 쓰고 읽음. 남의 응답·결과는 교사만
     match /relResponses/{responseId} {
@@ -371,26 +431,33 @@ service cloud.firestore {
           && picksOk(d.answers, 'q1', s.maxPicks) && picksOk(d.answers, 'q2', s.maxPicks) && picksOk(d.answers, 'q3', s.maxPicks)
           && d.submittedAt == request.time;
       }
-      allow get: if isTeacher() || (signedIn() && responseId.split('_')[1] == request.auth.uid);
-      allow list: if isTeacher();
+      allow get: if (resource != null && ownsClass(resource.data.classId)) || (signedIn() && responseId.split('_')[1] == request.auth.uid);
+      allow list: if ownsClass(resource.data.classId);
       allow create, update: if signedIn() && !isTeacher() && validResponse();
       // 교사: 학생 계정을 지울 때 다른 학생 응답에서 그 학생을 빼기 위해 고칠 수 있음
-      allow update: if isTeacher() && request.resource.data.surveyId == resource.data.surveyId && request.resource.data.uid == resource.data.uid;
-      allow delete: if isTeacher();
+      allow update: if ownsClass(resource.data.classId) && request.resource.data.classId == resource.data.classId
+        && request.resource.data.surveyId == resource.data.surveyId && request.resource.data.uid == resource.data.uid;
+      allow delete: if ownsClass(resource.data.classId);
     }
     // 교사 관찰 기록
     match /relNotes/{noteId} {
-      allow read, write: if isTeacher();
+      allow read, delete: if ownsClass(resource.data.classId);
+      allow create, update: if ownsClass(request.resource.data.classId) && (resource == null || ownsClass(resource.data.classId));
     }
 
     // ───── 1인 1역 · 청소 당번 ─────
     match /dutyBoards/{boardId} {
-      allow read: if isTeacher() || inClass(resource.data.classId);
-      allow write: if isTeacher() && request.resource.data.tasks is list && request.resource.data.tasks.size() <= 40;
+      // 문서 이름이 '반_종류' 라 아직 없는 문서도 이름으로 확인 (없는 목록을 열어 둔 화면이 나중에 저장된 것을 받도록)
+      allow read: if ownsClass(boardId.split('_')[0]) || inClass(boardId.split('_')[0]);
+      allow create, update: if ownsClass(request.resource.data.classId) && (resource == null || ownsClass(resource.data.classId))
+        && boardId == request.resource.data.classId + '_' + request.resource.data.kind
+        && request.resource.data.tasks is list && request.resource.data.tasks.size() <= 40;
+      allow delete: if ownsClass(resource.data.classId);
     }
     match /dutyRounds/{roundId} {
-      allow read: if isTeacher() || (inClass(resource.data.classId) && resource.data.published == true);
-      allow write: if isTeacher();
+      allow read: if ownsClass(resource.data.classId) || (inClass(resource.data.classId) && resource.data.published == true);
+      allow create, update: if ownsClass(request.resource.data.classId) && (resource == null || ownsClass(resource.data.classId));
+      allow delete: if ownsClass(resource.data.classId);
     }
     // 학생 '오늘 했어요': 공개된 진행 중 회차에서 자기가 맡은 역할만, 오늘 날짜로
     match /dutyChecks/{checkId} {
@@ -405,9 +472,9 @@ service cloud.firestore {
           && d.taskId in r.assign && request.auth.uid in r.assign[d.taskId]
           && d.checkedAt == request.time;
       }
-      allow read: if isTeacher() || (signedIn() && resource.data.uid == request.auth.uid);
-      allow create: if signedIn() && validCheck();
-      allow delete: if isTeacher() || (signedIn() && resource.data.uid == request.auth.uid && resource.data.date == todayKst());
+      allow read: if ownsClass(resource.data.classId) || (signedIn() && resource.data.uid == request.auth.uid);
+      allow create: if signedIn() && !isTeacher() && validCheck();
+      allow delete: if ownsClass(resource.data.classId) || (signedIn() && resource.data.uid == request.auth.uid && resource.data.date == todayKst());
     }
 
     // ───── 학급운영: 일정 ─────
@@ -424,15 +491,17 @@ service cloud.firestore {
           && isStr(d.note, 0, 1000)
           && d.teacherUid == request.auth.uid;
       }
-      allow read: if isTeacher() || inClass(resource.data.classId);
-      allow create, update: if isTeacher() && validEvent();
-      allow delete: if isTeacher();
+      allow read: if ownsClass(resource.data.classId) || inClass(resource.data.classId);
+      allow create: if ownsClass(request.resource.data.classId) && validEvent();
+      allow update: if ownsClass(resource.data.classId) && ownsClass(request.resource.data.classId) && validEvent();
+      allow delete: if ownsClass(resource.data.classId);
     }
 
     // 시간표: 반마다 하나
     match /timetables/{classId} {
-      allow read: if isTeacher() || inClass(classId);
-      allow write: if isTeacher()
+      allow read: if ownsClass(classId) || inClass(classId);
+      allow delete: if ownsClass(classId);
+      allow create, update: if ownsClass(classId)
         && request.resource.data.days is int && request.resource.data.days >= 5 && request.resource.data.days <= 6
         && request.resource.data.periods is int && request.resource.data.periods >= 1 && request.resource.data.periods <= 10
         && request.resource.data.cells is list
@@ -441,10 +510,15 @@ service cloud.firestore {
         && request.resource.data.times.size() == request.resource.data.periods;
     }
 
-    // 학교 설정 (나이스 학교 코드·API 키): 교사만
-    match /settings/{settingId} {
-      allow read, write: if isTeacher();
+    // 학교 설정 (나이스 학교 코드·API 키): 교사마다 자기 것만
+    match /schoolSettings/{teacherUid} {
+      allow read, write: if isTeacher() && teacherUid == request.auth.uid;
     }
+    // 나이스 자동 갱신 결과 (GitHub Actions 가 씀): 그 교사만 읽음
+    match /neisSync/{teacherUid} {
+      allow read: if isTeacher() && teacherUid == request.auth.uid;
+    }
+    // (예전 한 교사용 settings/school 은 자동 이전 스크립트가 옮기고 지움 — 더 이상 접근하지 않음)
 
     // 그 외 컬렉션은 기본 차단 (기능 추가 시 규칙도 함께 추가)
     match /{document=**} {

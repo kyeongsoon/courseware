@@ -435,7 +435,7 @@ function ManageTab({ surveys, responses, roster }) {
               </div>
               <div className="row">
                 <button className="btn small" onClick={() => setSurveyOpen(s.id, !s.open)}>{s.open ? <><Lock size={14} /> 마감</> : <><Unlock size={14} /> 다시 열기</>}</button>
-                <button className="btn small danger" onClick={() => confirm(`'${s.title}'과 학생 응답을 모두 지울까요? 되돌릴 수 없어요.`) && deleteSurvey(s.id)}><Trash2 size={14} /> 삭제</button>
+                <button className="btn small danger" onClick={() => confirm(`'${s.title}'과 학생 응답을 모두 지울까요? 되돌릴 수 없어요.`) && deleteSurvey(s.id, s.classId)}><Trash2 size={14} /> 삭제</button>
               </div>
             </li>
           );
