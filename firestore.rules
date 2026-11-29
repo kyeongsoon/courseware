@@ -589,9 +589,10 @@ service cloud.firestore {
     match /brands/{teacherUid} {
       allow read: if signedIn();
       allow write: if isTeacher() && teacherUid == request.auth.uid
-        && request.resource.data.keys().hasOnly(['name', 'emoji', 'updatedAt'])
+        && request.resource.data.keys().hasOnly(['name', 'emoji', 'theme', 'updatedAt'])
         && isStr(request.resource.data.name, 1, 20)
-        && isStr(request.resource.data.emoji, 1, 8);
+        && isStr(request.resource.data.emoji, 1, 8)
+        && (!('theme' in request.resource.data) || request.resource.data.theme in ['green', 'mint', 'sky', 'blue', 'purple', 'pink', 'orange', 'yellow', 'gray']);
     }
 
     // ───── 학급운영: 일정 ─────

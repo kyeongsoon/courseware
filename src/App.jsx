@@ -63,7 +63,8 @@ export default function App() {
             <Route path="/checkin" element={<CheckInLinkPage />} />
             <Route path="/seating" element={<SeatingPage />} />
             <Route path="/relations" element={<RelationsPage />} />
-            <Route path="/duties" element={<DutiesPage />} />
+            <Route path="/duties" element={<Navigate to="/duties/clean" replace />} />
+            <Route path="/duties/:kind" element={<DutiesPage />} />
             <Route path="/info" element={<InfoSurveyPage />} />
             {/* 학급운영: 일정 */}
             <Route path="/calendar" element={<CalendarPage />} />
