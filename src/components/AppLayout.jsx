@@ -57,7 +57,7 @@ function buildSections({ isTeacher, isAdmin, hasPassword }) {
       items: [
         { to: '/notices', label: '알림장', icon: Megaphone },
         { to: '/polls', label: '설문·투표', icon: Vote },
-        { to: '/counsel', label: isTeacher ? '상담 신청함' : '상담 신청', icon: HeartHandshake },
+        { to: '/counsel', label: isTeacher ? '상담함' : '상담', icon: HeartHandshake },
         ...(isTeacher ? [] : [{ to: '/info', label: '기초 조사', icon: ClipboardCheck }]),
       ],
     },

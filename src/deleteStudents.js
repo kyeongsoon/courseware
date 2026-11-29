@@ -45,7 +45,15 @@ async function removeRecords(uid, shared) {
   await deleteInMyClasses(shared, 'attendance', 'uid', uid);
   // 기초 조사 응답 (개인정보)
   await Promise.all(shared.classIds.map((c) => deleteDoc(doc(db, 'infoResponses', `${c}_${uid}`)).catch(() => {})));
-  await deleteInMyClasses(shared, 'counsel', 'studentUid', uid);
+  // 상담: 글 상담의 이어진 글까지
+  for (const c of shared.classIds) {
+    const snap = await getDocs(query(collection(db, 'counsel'), where('classId', '==', c), where('studentUid', '==', uid)));
+    for (const d of snap.docs) {
+      const msgs = await getDocs(collection(db, 'counsel', d.id, 'messages'));
+      await Promise.all(msgs.docs.map((m) => deleteDoc(m.ref)));
+      await deleteDoc(d.ref);
+    }
+  }
   // 교우관계: 그 학생의 응답과 관찰 기록, 조사 명단에서 이름 빼기
   await Promise.all(shared.responses.filter((r) => r.data().uid === uid).map((r) => deleteDoc(r.ref)));
   // 다른 학생 응답에서 그 학생을 고른 것·갈등으로 적은 것 빼기

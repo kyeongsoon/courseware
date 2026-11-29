@@ -283,9 +283,10 @@ service cloud.firestore {
 
     // 상담 신청: 학생이 자기 이름으로 신청, 본인과 교사만 봄. 답변·상태는 교사만
     match /counsel/{counselId} {
+      // 대면 상담 신청(mode 'meet', 예전 자료는 mode 없음) 또는 글 상담(mode 'online', 제목 + 첫 글)
       function validRequest() {
         let d = request.resource.data;
-        return d.keys().hasOnly(['classId', 'studentUid', 'name', 'studentId', 'topic', 'message', 'preferredTime', 'status', 'reply', 'createdAt'])
+        return d.keys().hasOnly(['classId', 'studentUid', 'name', 'studentId', 'topic', 'message', 'preferredTime', 'status', 'reply', 'createdAt', 'mode', 'title', 'lastBy', 'lastAt'])
           && inClass(d.classId)
           && d.studentUid == request.auth.uid
           && isMyName(d)
@@ -294,18 +295,47 @@ service cloud.firestore {
           && isStr(d.preferredTime, 0, 100)
           && d.status == 'new'
           && d.reply == ''
-          && d.createdAt == request.time;
+          && d.createdAt == request.time
+          && d.get('mode', 'meet') in ['meet', 'online']
+          && (d.get('mode', 'meet') == 'meet'
+              || (isStr(d.get('title', ''), 1, 60) && d.lastBy == 'student' && d.lastAt == request.time));
       }
       allow read: if ownsClass(resource.data.classId) || (signedIn() && resource.data.studentUid == request.auth.uid);
       allow create: if signedIn() && validRequest();
-      // 교사: 상태와 답변만 바꿈
+      // 교사: 상태·답변(대면)과 답글 표시(글 상담)만 바꿈
       allow update: if ownsClass(resource.data.classId)
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'reply', 'updatedAt'])
-        && request.resource.data.status in ['new', 'scheduled', 'done']
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'reply', 'updatedAt', 'replied', 'lastBy', 'lastAt'])
+        && request.resource.data.status in ['new', 'scheduled', 'done', 'answered']
         && isStr(request.resource.data.reply, 0, 2000);
-      // 학생은 아직 확인 전인 자기 신청만 취소, 교사는 삭제 가능
+      // 학생: 마치지 않은 자기 글 상담에 이어서 쓸 때 '답변 기다림'으로만
+      allow update: if signedIn() && resource.data.studentUid == request.auth.uid
+        && resource.data.get('mode', 'meet') == 'online' && resource.data.status != 'done'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'lastBy', 'lastAt'])
+        && request.resource.data.status == 'new' && request.resource.data.lastBy == 'student'
+        && request.resource.data.lastAt == request.time;
+      // 학생은 선생님이 아직 답하지 않은 자기 상담만 취소, 교사는 삭제 가능
       allow delete: if ownsClass(resource.data.classId)
-        || (signedIn() && resource.data.studentUid == request.auth.uid && resource.data.status == 'new');
+        || (signedIn() && resource.data.studentUid == request.auth.uid && resource.data.status == 'new'
+            && resource.data.get('replied', false) == false);
+
+      // 글 상담의 이어진 글·답글: 그 학생과 담임만 읽고 씀 (마친 상담에는 못 씀)
+      match /messages/{messageId} {
+        function thread() {
+          return get(/databases/$(database)/documents/counsel/$(counselId)).data;
+        }
+        allow read: if ownsClass(thread().classId) || (signedIn() && thread().studentUid == request.auth.uid);
+        allow create: if signedIn()
+          && request.resource.data.keys().hasOnly(['by', 'uid', 'text', 'at'])
+          && request.resource.data.uid == request.auth.uid
+          && isStr(request.resource.data.text, 1, 2000)
+          && request.resource.data.at == request.time
+          && thread().get('mode', 'meet') == 'online' && thread().status != 'done'
+          && ((request.resource.data.by == 'teacher' && ownsClass(thread().classId))
+              || (request.resource.data.by == 'student' && thread().studentUid == request.auth.uid));
+        // 지우기: 담임, 또는 상담을 취소하는 학생(답이 아직 없을 때)
+        allow delete: if ownsClass(thread().classId)
+          || (signedIn() && thread().studentUid == request.auth.uid && thread().get('replied', false) == false);
+      }
     }
 
     // ───── 학급운영: 생활 ─────

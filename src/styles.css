@@ -746,3 +746,27 @@ input[type='date'], input[type='month'], input[type='time'], input[type='number'
 @media (max-width: 860px) {
   .install-head-btn { display: inline-flex; padding: 4px 10px; font-size: 0.8rem; }
 }
+
+/* ── 상담: 게시판·글 상담 ── */
+.counsel-board { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; }
+.board-row { display: flex; align-items: center; gap: 10px; width: 100%; padding: 12px 8px; border: none; border-bottom: 1px solid var(--border); background: none; font: inherit; text-align: left; cursor: pointer; color: var(--text); }
+.board-row:hover { background: var(--field); }
+.board-row.attention { background: #fffbeb; }
+.board-row.attention .board-title { font-weight: 700; }
+.board-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.board-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mode-pick { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 8px 0 14px; }
+.mode-card { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 14px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); font: inherit; text-align: left; cursor: pointer; color: var(--text); }
+.mode-card svg { color: var(--muted); }
+.mode-card.on { border-color: var(--accent); background: var(--primary-soft); }
+.mode-card.on svg { color: var(--accent); }
+.counsel-title { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.counsel-body { background: var(--field); border-radius: 10px; padding: 12px 14px; }
+.thread { display: flex; flex-direction: column; gap: 12px; }
+.thread-list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 10px; }
+.bubble { max-width: 85%; padding: 10px 14px; border-radius: 14px; background: var(--field); align-self: flex-start; }
+.bubble.teacher { background: var(--primary-soft); }
+.bubble.mine { align-self: flex-end; }
+.bubble p { margin: 4px 0 0; }
+.bubble-who { font-size: 0.78rem; color: var(--muted); }
+.thread-form { display: flex; flex-direction: column; gap: 8px; }
