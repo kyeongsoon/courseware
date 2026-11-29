@@ -5,14 +5,14 @@ import { dateInt } from './attendance';
 
 /**
  * events/{id}  { classId, title, type, date(20261128), endDate(같거나 뒤), note, teacherUid, createdAt }
- * timetables/{classId}  { days(5|6), periods(1~10), times: ['09:00-09:45', …], cells: [{ s: 과목, r: 교실 } | null] (요일×교시, 요일 먼저) }
+ * timetables/{classId}  { days(5, 예전 6은 월~금으로 보여 줌), periods(1~10), times: ['09:00-09:45', …], cells: [{ s: 과목, r: 교실 } | null] (요일×교시, 요일 먼저) }
  */
 export const EVENT_TYPES = ['시험', '수행평가', '행사', '과제', '기타'];
-export const DAY_NAMES = ['월', '화', '수', '목', '금', '토'];
+export const DAY_NAMES = ['월', '화', '수', '목', '금'];
 
 // 날짜 계산·시간표 칸 계산은 scheduleCore.js (자동 갱신 스크립트와 같이 씀)
 export { ymd, parts, addDays, diffDays, weekday, kstToday, DEFAULT_TIMES, emptyTimetable, cellAt, resizeTimetable } from './scheduleCore';
-import { ymd, parts, addDays, diffDays, weekday, cellAt } from './scheduleCore';
+import { ymd, parts, addDays, diffDays, weekday, cellAt, resizeTimetable } from './scheduleCore';
 
 export const shortLabel = (n) => {
   const [, m, d] = parts(n);
@@ -71,7 +71,11 @@ export function useTimetable(classId) {
   const [tt, setTt] = useState(undefined);
   useEffect(() => {
     if (!classId) return setTt(null);
-    return onSnapshot(doc(db, 'timetables', classId), (s) => setTt(s.exists() ? s.data() : null), () => setTt(null));
+    return onSnapshot(doc(db, 'timetables', classId), (s) => {
+      const d = s.exists() ? s.data() : null;
+      // 토요일은 쓰지 않음: 예전에 월~토로 저장한 시간표도 월~금만
+      setTt(d && d.days > 5 ? resizeTimetable(d, 5, d.periods) : d);
+    }, () => setTt(null));
   }, [classId]);
   return tt;
 }

@@ -815,3 +815,8 @@ input[type='date'], input[type='month'], input[type='time'], input[type='number'
 .emoji-btn.on { border-color: var(--accent); background: var(--primary-soft); box-shadow: 0 0 0 2px var(--accent); }
 .emoji-custom { width: 72px; text-align: center; }
 .brand-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* 기능 켜기·끄기 */
+.option-list { list-style: none; padding: 0; margin: 12px 0 0; display: grid; gap: 10px; }
+.option-row { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border: 1px solid var(--line, #e5e7eb); border-radius: 12px; cursor: pointer; }
+.option-row input[type=checkbox] { width: 20px; height: 20px; margin-top: 2px; flex: none; }

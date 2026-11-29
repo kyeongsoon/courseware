@@ -68,11 +68,6 @@ function TableEdit({ initial, onSave, onCancel }) {
   return (
     <>
       <div className="seat-toolbar">
-        <label className="inline-label small">요일
-          <select value={tt.days} onChange={(e) => setTt(resizeTimetable(tt, +e.target.value, tt.periods))} aria-label="요일 수">
-            <option value={5}>월~금</option><option value={6}>월~토</option>
-          </select>
-        </label>
         <label className="inline-label small">교시 <input type="number" min={1} max={10} value={tt.periods}
           onChange={(e) => setTt(resizeTimetable(tt, tt.days, Math.min(10, Math.max(1, +e.target.value || 1))))} aria-label="교시 수" /></label>
         <span className="live-spacer" />

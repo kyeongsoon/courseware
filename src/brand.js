@@ -13,11 +13,15 @@ export const DEFAULT_BRAND = { name: 'Hello, Class!', emoji: '👋' };
 export const EMOJIS = ['👋', '🏫', '🌱', '🍀', '⭐', '🌈', '☀️', '🐣', '📚', '🎈', '🦊', '🐻', '🌻', '🚀', '💡', '🎵'];
 export const MAX_NAME = 20;
 
-export function useBrand() {
+// 선생님: 나 / 학생: 내 반을 만든 선생님
+export function useOwnerUid() {
   const { user, isTeacher } = useAuth();
   const { classes, classId } = useCurrentClass();
-  // 학생: 내 반을 만든 선생님의 이름·로고
-  const owner = isTeacher ? user?.uid : classes.find((c) => c.id === classId)?.teacherUid;
+  return isTeacher ? user?.uid : classes.find((c) => c.id === classId)?.teacherUid;
+}
+
+export function useBrand() {
+  const owner = useOwnerUid();
   const [brand, setBrand] = useState(DEFAULT_BRAND);
   useEffect(() => {
     if (!owner) return setBrand(DEFAULT_BRAND);

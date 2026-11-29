@@ -579,6 +579,13 @@ service cloud.firestore {
     }
 
     // 사이트 이름·로고: 선생님마다 하나, 로그인한 누구나 읽음(학생 화면에도 보여야 함), 쓰기는 본인만
+    // 골라 쓰는 기능 (선생님마다 켜고 끔)
+    match /options/{teacherUid} {
+      allow read: if signedIn();
+      allow write: if isTeacher() && teacherUid == request.auth.uid
+        && request.resource.data.keys().hasOnly(['duties', 'updatedAt'])
+        && (!('duties' in request.resource.data) || request.resource.data.duties is bool);
+    }
     match /brands/{teacherUid} {
       allow read: if signedIn();
       allow write: if isTeacher() && teacherUid == request.auth.uid

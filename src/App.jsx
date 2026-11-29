@@ -21,6 +21,7 @@ import CheckInLinkPage from './pages/CheckInLinkPage';
 import RelationsPage from './pages/RelationsPage';
 import InvitesPage from './pages/InvitesPage';
 import BrandPage from './pages/BrandPage';
+import OptionsPage from './pages/OptionsPage';
 import FeedbackPage from './pages/FeedbackPage';
 import DutiesPage from './pages/DutiesPage';
 import InfoSurveyPage from './pages/InfoSurveyPage';
@@ -76,6 +77,7 @@ export default function App() {
                 <Route path="/teacher/lessons/:lessonId/edit" element={<ProtectedRoute requireTeacher><LessonEditorPage key="edit" /></ProtectedRoute>} />
               </>
             )}
+            <Route path="/teacher/options" element={<ProtectedRoute requireTeacher><OptionsPage /></ProtectedRoute>} />
             <Route path="/teacher/brand" element={<ProtectedRoute requireTeacher><BrandPage /></ProtectedRoute>} />
             <Route path="/teacher/invites" element={<ProtectedRoute requireTeacher><InvitesPage /></ProtectedRoute>} />
             <Route path="/teacher/school" element={<ProtectedRoute requireTeacher><SchoolSettingsPage /></ProtectedRoute>} />
