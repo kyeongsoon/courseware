@@ -26,6 +26,8 @@ import {
   Ticket,
   ClipboardCheck,
   Download,
+  ChevronDown,
+  Settings,
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { InstallButton } from './InstallApp';
@@ -43,37 +45,50 @@ function readCollapsed() {
   }
 }
 
-/** 메뉴 구성: 역할에 따라 보이는 항목이 달라짐 */
+/**
+ * 메뉴 구성 (2단계): 홈 + 묶음(소통·생활·일정·학생 관리·설정). 역할에 따라 항목이 달라짐
+ * 묶음은 접었다 폈다 하고, 지금 보고 있는 화면의 묶음이 열림
+ */
 function buildSections({ isTeacher, isAdmin, hasPassword }) {
-  const classItems = [
-    { to: '/', label: '홈', icon: LayoutGrid, end: true },
-    { to: '/notices', label: '알림장', icon: Megaphone },
-    { to: '/polls', label: '설문·투표', icon: Vote },
-    { to: '/counsel', label: isTeacher ? '상담 신청함' : '상담 신청', icon: HeartHandshake },
-    ...(isTeacher ? [] : [{ to: '/info', label: '기초 조사', icon: ClipboardCheck }]),
+  const sections = [
+    { id: 'home', items: [{ to: '/', label: '홈', icon: LayoutGrid, end: true }] },
+    {
+      id: 'talk', title: '소통', icon: Megaphone,
+      items: [
+        { to: '/notices', label: '알림장', icon: Megaphone },
+        { to: '/polls', label: '설문·투표', icon: Vote },
+        { to: '/counsel', label: isTeacher ? '상담 신청함' : '상담 신청', icon: HeartHandshake },
+        ...(isTeacher ? [] : [{ to: '/info', label: '기초 조사', icon: ClipboardCheck }]),
+      ],
+    },
+    {
+      id: 'life', title: '생활', icon: CalendarCheck,
+      items: [
+        { to: '/attendance', label: isTeacher ? '출결' : '출석 체크', icon: CalendarCheck },
+        { to: '/seating', label: isTeacher ? '자리 배치' : '자리표', icon: Armchair },
+        { to: '/duties', label: isTeacher ? '역할·청소' : '내 역할·청소', icon: ClipboardList },
+        { to: '/relations', label: isTeacher ? '교우 관계' : '친구 조사', icon: Network },
+      ],
+    },
+    {
+      id: 'plan', title: '일정', icon: CalendarDays,
+      items: [
+        { to: '/calendar', label: '학급 달력', icon: CalendarDays },
+        { to: '/timetable', label: '시간표', icon: Clock },
+      ],
+    },
   ];
-  const lifeItems = [
-    { to: '/attendance', label: isTeacher ? '출결' : '출석 체크', icon: CalendarCheck },
-    { to: '/seating', label: isTeacher ? '자리 배치' : '자리표', icon: Armchair },
-    { to: '/duties', label: isTeacher ? '역할·청소' : '내 역할·청소', icon: ClipboardList },
-    { to: '/relations', label: isTeacher ? '교우 관계' : '친구 조사', icon: Network },
-  ];
-  const planItems = [
-    { to: '/calendar', label: '학급 달력', icon: CalendarDays },
-    { to: '/timetable', label: '시간표', icon: Clock },
-  ];
-  const sections = [{ title: '우리 반', items: classItems }, { title: '생활', items: lifeItems }, { title: '일정', items: planItems }];
   if (isTeacher && FEATURES.lessons) {
-    sections.push({ title: '수업', items: [{ to: '/teacher/lessons', label: '수업 관리', icon: Library }] });
+    sections.push({ id: 'lessons', title: '수업', icon: Library, items: [{ to: '/teacher/lessons', label: '수업 관리', icon: Library }] });
   }
   if (isTeacher) {
     sections.push({
-      title: '학생 관리',
+      id: 'students', title: '학생 관리', icon: Users,
       items: [
-        { to: '/teacher/classes', label: '반 관리', icon: School },
         { to: '/teacher/students', label: '학생 명단', icon: Users },
-        { to: '/info', label: '학생 기초 조사', icon: ClipboardCheck },
         { to: '/teacher/accounts', label: '계정 만들기', icon: UserPlus },
+        { to: '/info', label: '학생 기초 조사', icon: ClipboardCheck },
+        { to: '/teacher/classes', label: '반 관리', icon: School },
       ],
     });
   }
@@ -81,9 +96,11 @@ function buildSections({ isTeacher, isAdmin, hasPassword }) {
   if (isTeacher) settingItems.push({ to: '/teacher/school', label: '학교 설정 (나이스)', icon: School });
   if (isAdmin) settingItems.push({ to: '/teacher/invites', label: '선생님 초대', icon: Ticket });
   if (hasPassword) settingItems.push({ to: '/change-password', label: '비밀번호 변경', icon: KeyRound });
-  if (settingItems.length) sections.push({ title: '설정', items: settingItems });
+  if (settingItems.length) sections.push({ id: 'settings', title: '설정', icon: Settings, items: settingItems });
   return sections;
 }
+
+const matches = (item, pathname) => (item.end ? pathname === item.to : pathname === item.to || pathname.startsWith(`${item.to}/`));
 
 export function usePageTitle() {
   const { pathname } = useLocation();
@@ -125,6 +142,7 @@ export default function AppLayout() {
   const [collapsed, setCollapsed] = useState(readCollapsed);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [q, setQ] = useState('');
+  const [openGroups, setOpenGroups] = useState(() => new Set());
 
   const hasPassword = user?.providerData.some((p) => p.providerId === 'password');
   const sections = useMemo(() => buildSections({ isTeacher, isAdmin, hasPassword }), [isTeacher, isAdmin, hasPassword]);
@@ -139,6 +157,12 @@ export default function AppLayout() {
   }, [sections, q]);
 
   useEffect(() => setMobileOpen(false), [pathname]);
+  // 지금 화면이 들어 있는 묶음을 펼침 (다른 묶음은 접어서 메뉴를 짧게)
+  useEffect(() => {
+    const g = sections.find((s) => s.title && s.items.some((i) => matches(i, pathname)));
+    // 화면을 옮기면 그 화면의 묶음만 펼침 (다른 묶음은 접어서 메뉴를 짧게). 직접 연 묶음은 그대로 둠
+    if (g) setOpenGroups(new Set([g.id]));
+  }, [pathname, sections]);
 
   const toggleCollapsed = () => {
     setCollapsed((c) => {
@@ -191,31 +215,50 @@ export default function AppLayout() {
         </label>
 
         <nav className="nav">
-          {filtered.map((s) => (
-            <div key={s.title} className="nav-section">
-              <div className="nav-title">{s.title}</div>
-              {s.items.map((i) => (
-                <NavLink key={i.to} to={i.to} end={i.end} className="nav-item" title={i.label}>
-                  <i.icon size={20} strokeWidth={1.75} />
-                  <span>{i.label}</span>
-                </NavLink>
-              ))}
-            </div>
-          ))}
+          {filtered.map((s) => {
+            const items = s.items.map((i) => (
+              <NavLink key={i.to} to={i.to} end={i.end} className="nav-item" title={i.label}>
+                <i.icon size={20} strokeWidth={1.75} />
+                <span>{i.label}</span>
+              </NavLink>
+            ));
+            // 홈, 또는 검색 중이거나 아이콘만 보이는 접힌 사이드바: 묶음 없이 바로
+            if (!s.title) return <div key={s.id} className="nav-top">{items}</div>;
+            if (q.trim() || isCollapsed) {
+              return <div key={s.id} className="nav-section">{!isCollapsed && <div className="nav-title">{s.title}</div>}{items}</div>;
+            }
+            const isOpen = openGroups.has(s.id);
+            const here = s.items.some((i) => matches(i, pathname));
+            return (
+              <div key={s.id} className={`nav-group ${isOpen ? 'open' : ''} ${here ? 'here' : ''}`}>
+                <button type="button" className="nav-group-head" aria-expanded={isOpen} onClick={() => setOpenGroups((o) => {
+                  const n = new Set(o);
+                  if (isOpen) n.delete(s.id);
+                  else n.add(s.id);
+                  return n;
+                })}>
+                  <s.icon size={20} strokeWidth={1.75} />
+                  <span>{s.title}</span>
+                  <ChevronDown size={16} className="chev" />
+                </button>
+                {isOpen && <div className="nav-group-items">{items}</div>}
+              </div>
+            );
+          })}
           {filtered.length === 0 && <p className="nav-empty">일치하는 메뉴가 없어요</p>}
         </nav>
 
         <div className="nav-bottom">
           <InstallButton className="nav-item install-nav">
-            <Download size={20} strokeWidth={1.75} />
+            <Download size={18} strokeWidth={1.75} />
             <span>앱 설치</span>
           </InstallButton>
           <NavLink to="/help" className="nav-item" title="도움말">
-            <CircleHelp size={20} strokeWidth={1.75} />
+            <CircleHelp size={18} strokeWidth={1.75} />
             <span>도움말</span>
           </NavLink>
           <button className="nav-item" onClick={logout} title="로그아웃">
-            <LogOut size={20} strokeWidth={1.75} />
+            <LogOut size={18} strokeWidth={1.75} />
             <span>로그아웃</span>
           </button>
         </div>
