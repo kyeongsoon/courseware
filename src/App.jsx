@@ -20,6 +20,7 @@ import CounselPage from './pages/CounselPage';
 import CheckInLinkPage from './pages/CheckInLinkPage';
 import RelationsPage from './pages/RelationsPage';
 import InvitesPage from './pages/InvitesPage';
+import FeedbackPage from './pages/FeedbackPage';
 import DutiesPage from './pages/DutiesPage';
 import InfoSurveyPage from './pages/InfoSurveyPage';
 import AttendancePage from './pages/AttendancePage';
@@ -48,6 +49,7 @@ export default function App() {
             <Route path="/" element={<DashboardPage />} />
             <Route path="/change-password" element={<ChangePasswordPage />} />
             <Route path="/help" element={<HelpPage />} />
+            <Route path="/feedback" element={<FeedbackPage />} />
             {/* 학급운영: 소통 */}
             <Route path="/notices" element={<NoticesPage />} />
             <Route path="/notices/:noticeId" element={<NoticeDetailPage />} />

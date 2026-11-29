@@ -28,6 +28,7 @@ import {
   Download,
   ChevronDown,
   Settings,
+  MessageCircleWarning,
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { InstallButton } from './InstallApp';
@@ -116,6 +117,7 @@ export function usePageTitle() {
   if (pathname.startsWith('/seating')) return '자리표';
   if (pathname.startsWith('/relations')) return '교우 관계';
   if (pathname.startsWith('/duties')) return '역할·청소';
+  if (pathname.startsWith('/feedback')) return '오류·건의';
   if (pathname.startsWith('/info')) return '기초 조사';
   if (pathname.startsWith('/calendar')) return '학급 달력';
   if (pathname.startsWith('/timetable')) return '시간표';
@@ -261,6 +263,11 @@ export default function AppLayout() {
             <Download size={18} strokeWidth={1.75} />
             <span>앱 설치</span>
           </InstallButton>
+          <NavLink to="/feedback" className="nav-item" title="앱 오류 신고·건의하기">
+            <MessageCircleWarning size={18} strokeWidth={1.75} />
+            <span>오류·건의</span>
+            {badges['/feedback'] > 0 && <b className="nav-badge" aria-label={`새 글 ${badges['/feedback']}개`}>{badges['/feedback']}</b>}
+          </NavLink>
           <NavLink to="/help" className="nav-item" title="도움말">
             <CircleHelp size={18} strokeWidth={1.75} />
             <span>도움말</span>

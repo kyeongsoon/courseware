@@ -63,6 +63,8 @@ export default function HelpPage() {
           </ol>
         </>
       )}
+      <h2>앱 오류·건의</h2>
+      <p className="muted">사이트가 이상하거나 있었으면 하는 기능이 있으면, 사이드바 맨 아래 <b>오류·건의</b>에서 화면 캡처와 함께 보내 주세요. 답변은 같은 곳에서 볼 수 있어요.</p>
       <InstallHelp />
     </section>
   );
