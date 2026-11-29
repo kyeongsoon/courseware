@@ -14,6 +14,25 @@ const MODE = { meet: '대면', online: '글 상담' };
 const isChat = (c) => modeOf(c) === 'online' && c.id === `${c.classId}_${c.studentUid}`; // 학생의 1:1 대화 (주제 없음)
 // 학생 화면은 목록 없이 '선생님과 1:1 대화' 하나 — 아래 StudentCounsel
 
+
+// 채팅 입력: Enter = 보내기, Ctrl(⌘)+Enter·Shift+Enter = 줄바꿈
+// 휴대폰·태블릿(마우스 없음)은 화면 키보드에 Ctrl이 없어서 Enter = 줄바꿈, 보내기는 버튼으로
+const touchOnly = () => window.matchMedia?.('(hover: none) and (pointer: coarse)').matches;
+function chatKeyDown(e, setText) {
+  if (e.key !== 'Enter' || touchOnly()) return;
+  if (e.nativeEvent.isComposing || e.keyCode === 229) return; // 한글 조합 중 Enter는 글자 확정만
+  if (e.shiftKey) return;
+  e.preventDefault();
+  if (e.ctrlKey || e.metaKey) {
+    const el = e.currentTarget;
+    el.setRangeText('\n', el.selectionStart, el.selectionEnd, 'end');
+    setText(el.value);
+    return;
+  }
+  e.currentTarget.form?.requestSubmit();
+}
+const KeyHint = () => (touchOnly() ? null : <span className="muted small key-hint">Enter 보내기 · Ctrl+Enter 줄바꿈</span>);
+
 function StatusTag({ c, viewer }) {
   if (modeOf(c) === 'online') {
     const s = c.status;
@@ -34,7 +53,7 @@ function Thread({ item, viewer }) {
   const [err, setErr] = useState('');
   const send = async (e) => {
     e.preventDefault();
-    if (!text.trim()) return;
+    if (!text.trim() || busy) return;
     setBusy(true);
     setErr('');
     try {
@@ -62,10 +81,11 @@ function Thread({ item, viewer }) {
         <p className="muted small">마친 상담이에요. 학생이 다시 글을 쓰면 '답변 기다림'으로 다시 열려요. <button type="button" className="link-btn" onClick={() => setOnlineStatus(item.id, item.replied ? 'answered' : 'new')}>지금 다시 열기</button></p>
       ) : (
         <form className="thread-form" onSubmit={send}>
-          <textarea rows={3} maxLength={2000} value={text} onChange={(e) => setText(e.target.value)}
+          <textarea rows={3} maxLength={2000} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => chatKeyDown(e, setText)}
             placeholder={viewer === 'teacher' ? '학생에게 답글 남기기' : '이어서 묻거나 더 하고 싶은 이야기'} aria-label={viewer === 'teacher' ? '답글' : '이어서 쓰기'} />
           <div className="row">
             <button className="btn primary small" disabled={busy || !text.trim()}><Send size={15} /> {viewer === 'teacher' ? '답글 남기기' : '보내기'}</button>
+            <KeyHint />
             {err && <span className="error small">{err}</span>}
           </div>
         </form>
@@ -243,7 +263,7 @@ function StudentCounsel() {
 
   const send = async (e) => {
     e.preventDefault();
-    if (!text.trim()) return;
+    if (!text.trim() || busy) return;
     setBusy(true);
     setErr('');
     try {
@@ -279,9 +299,10 @@ function StudentCounsel() {
         </ul>
       )}
       <form className="thread-form chat-form" onSubmit={send}>
-        <textarea rows={3} maxLength={2000} value={text} onChange={(e) => setText(e.target.value)} placeholder="선생님께 하고 싶은 이야기" aria-label="선생님께 보낼 글" />
+        <textarea rows={3} maxLength={2000} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => chatKeyDown(e, setText)} placeholder="선생님께 하고 싶은 이야기" aria-label="선생님께 보낼 글" />
         <div className="row">
           <button className="btn primary" disabled={busy || !text.trim()}><Send size={16} /> 보내기</button>
+          <KeyHint />
           {chat?.status === 'new' && chat?.lastBy === 'student' && <span className="muted small">선생님이 읽고 답글을 남겨 줄 거예요.</span>}
           {err && <span className="error small">{err}</span>}
         </div>

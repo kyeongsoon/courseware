@@ -244,7 +244,7 @@ firebase deploy --only firestore:rules
 
 나이스 교육정보 개방 포털(open.neis.go.kr)의 공개 API를 **브라우저에서 바로** 불러옵니다 (서버·Blaze 요금제 필요 없음).
 
-1. [나이스 포털](https://open.neis.go.kr/portal/guide/actKeyPage.do)에서 회원가입 → 인증키 신청(무료)으로 API 키를 받습니다.
+1. [나이스 포털](https://open.neis.go.kr/portal/mainPage.do)에 구글·카카오·네이버 계정으로 로그인 → **활용가이드 → 인증키 신청**(무료)으로 API 키를 받습니다. (학교 설정 화면의 **나이스 API 키 받는 방법**에 단계별 안내와 링크가 있어요)
    키가 없으면 한 번에 5건까지만 받아져서 실제로는 키가 필요합니다.
 2. 사이드바 **설정 → 학교 설정 (나이스)** 에서 API 키를 넣고, 학교 이름으로 찾아 고른 뒤 **저장**합니다.
    키와 학교 정보는 Firestore `schoolSettings/{교사}` 에 저장되고 **그 교사만** 읽을 수 있습니다 (사이트 코드에 들어가지 않음). 매일 아침 자동 갱신도 교사마다 자기 반에만 합니다.
