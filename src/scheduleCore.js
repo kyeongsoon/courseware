@@ -37,3 +37,39 @@ export function resizeTimetable(tt, days, periods) {
   const times = Array.from({ length: periods }, (_, i) => tt.times[i] ?? DEFAULT_TIMES[i] ?? '');
   return { ...tt, days, periods, cells, times };
 }
+
+// ── 교시 시간 한 번에 채우기 ──
+const toMin = (hm) => { const m = /^(\d{1,2}):(\d{2})$/.exec((hm ?? '').trim()); return m ? +m[1] * 60 + +m[2] : null; };
+const toHm = (n) => `${String(Math.floor(n / 60) % 24).padStart(2, '0')}:${String(n % 60).padStart(2, '0')}`;
+
+/** 1교시 시작, 수업·쉬는 시간(분), 점심(몇 교시 뒤, 몇 분) → ['08:40-09:25', …] */
+export function makeTimes({ start, len, brk, lunchAfter, lunchLen }, periods) {
+  let t = toMin(start);
+  if (t === null || !(len > 0)) return null;
+  return Array.from({ length: periods }, (_, i) => {
+    const a = t;
+    const b = a + len;
+    t = b + (i + 1 === lunchAfter ? lunchLen : brk);
+    return `${toHm(a)}-${toHm(b)}`;
+  });
+}
+
+/** 지금 시간표에서 규칙 짐작 (채우기 칸의 처음 값). 모르면 기본값 */
+export function guessTimeRule(times) {
+  const rule = { start: '08:40', len: 45, brk: 10, lunchAfter: 4, lunchLen: 50 };
+  const spans = (times ?? []).map((x) => (x ?? '').split('-').map(toMin)).filter(([a, b]) => a !== null && b !== null && b > a);
+  if (!spans.length) return rule;
+  rule.start = toHm(spans[0][0]);
+  rule.len = spans[0][1] - spans[0][0];
+  const gaps = spans.slice(1).map(([a], i) => a - spans[i][1]).filter((g) => g >= 0);
+  if (gaps.length) {
+    const most = Math.max(...gaps);
+    const small = gaps.filter((g) => g < most);
+    rule.brk = small.length ? small[0] : gaps[0];
+    if (most >= 30) {
+      rule.lunchAfter = gaps.indexOf(most) + 1;
+      rule.lunchLen = most;
+    }
+  }
+  return rule;
+}
