@@ -11,7 +11,7 @@ export const EVENT_TYPES = ['시험', '수행평가', '행사', '과제', '기�
 export const DAY_NAMES = ['월', '화', '수', '목', '금'];
 
 // 날짜 계산·시간표 칸 계산은 scheduleCore.js (자동 갱신 스크립트와 같이 씀)
-export { ymd, parts, addDays, diffDays, weekday, kstToday, DEFAULT_TIMES, emptyTimetable, cellAt, resizeTimetable } from './scheduleCore';
+export { ymd, parts, addDays, diffDays, weekday, kstToday, DEFAULT_TIMES, emptyTimetable, cellAt, resizeTimetable, makeTimes, guessTimeRule } from './scheduleCore';
 import { ymd, parts, addDays, diffDays, weekday, cellAt, resizeTimetable } from './scheduleCore';
 
 export const shortLabel = (n) => {
