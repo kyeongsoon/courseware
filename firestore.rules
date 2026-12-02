@@ -36,6 +36,23 @@ service cloud.firestore {
     }
 
     match /users/{uid} {
+      // 본인 수정으로 바꿀 수 있는 것: 로그인 시각, 비밀번호 변경 표시, 비어 있는 이름·학번을 처음 한 번 입력(학생).
+      // 역할·소속 반·계정 정보는 변경 불가 (권한 상승·반 이동 방지).
+      // 이름·학번은 isMyName 이 믿는 값이라, 한 번 정해지면 학생이 바꿀 수 없음 (친구 이름·학번 사칭 방지)
+      function selfUpdateOk() {
+        let d = request.resource.data;
+        let changed = d.diff(resource.data).affectedKeys();
+        return changed.hasOnly(['lastLoginAt', 'mustChangePassword', 'displayName', 'studentId'])
+          && (!('lastLoginAt' in changed) || d.lastLoginAt == request.time)
+          && (!('mustChangePassword' in changed) || d.mustChangePassword is bool)
+          && (!changed.hasAny(['displayName', 'studentId'])
+              || (resource.data.get('role', '') == 'student'
+                  && resource.data.get('deleted', false) != true
+                  && (resource.data.get('displayName', '') in [null, ''] || resource.data.get('studentId', '') in [null, ''])
+                  && isStr(d.get('displayName', ''), 1, 50)
+                  && isStr(d.get('studentId', ''), 1, 20)));
+      }
+
       // 본인, 또는 그 학생을 만든(관리하는) 교사만 읽기. 목록은 교사가 자기 학생만 (createdBy == 나)
       allow get: if signedIn() && (request.auth.uid == uid || (isTeacher() && resource.data.get('createdBy', null) == request.auth.uid));
       allow list: if isTeacher() && resource.data.get('createdBy', null) == request.auth.uid;
@@ -53,10 +70,8 @@ service cloud.firestore {
         && request.time < get(/databases/$(database)/documents/inviteCodes/$(request.resource.data.inviteCode)).data.expiresAt
         && getAfter(/databases/$(database)/documents/inviteCodes/$(request.resource.data.inviteCode)).data.usedBy == uid;
 
-      // 본인 수정: 역할·소속 반·계정 정보는 변경 불가 (권한 상승·반 이동 방지)
-      allow update: if signedIn() && request.auth.uid == uid
-        && !request.resource.data.diff(resource.data).affectedKeys()
-              .hasAny(['role', 'uid', 'createdAt', 'classId', 'loginId', 'createdBy', 'deleted', 'deletedAt', 'inviteCode', 'admin']);
+      // 본인 수정: 앱이 쓰는 필드만 (위 selfUpdateOk). 역할·소속 반·계정 정보와 정해진 이름·학번은 변경 불가
+      allow update: if signedIn() && request.auth.uid == uid && selfUpdateOk();
 
       // 교사가 학생 계정 문서를 대신 생성: 역할은 student, 만든 사람은 나, 반은 없거나 내 반
       allow create: if isTeacher() && request.resource.data.role == 'student'
@@ -97,7 +112,11 @@ service cloud.firestore {
     // 반(학급): 교사는 자기가 만든 반만, 학생은 자기 반만 읽음
     match /classes/{classId} {
       allow read: if (isTeacher() && resource.data.teacherUid == request.auth.uid) || inClass(classId);
+      // 새 반의 문서 이름(ID)은 '만드는 교사 uid-임의 20자'만 허용. 다른 교사가 지운 반의 ID(예전 ID 포함)로
+      // 반을 다시 만들어, 그 반에 남은 학생 기록(상담·기초 조사·출결 등)의 담임이 되지 못하게 함
       allow create: if isTeacher()
+        && classId.matches('^[A-Za-z0-9]+-[A-Za-z0-9]{20}$')
+        && classId.split('-')[0] == request.auth.uid
         && request.resource.data.teacherUid == request.auth.uid
         && request.resource.data.name is string
         && request.resource.data.name.size() > 0

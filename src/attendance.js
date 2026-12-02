@@ -90,6 +90,12 @@ export function isAfter(ts, deadline) {
   return !!t && t > deadline;
 }
 
+// CSV 한 칸: 엑셀이 수식으로 실행하지 않게 =, +, -, @, 탭, CR 로 시작하면 앞에 ' 를 붙임 (CSV 수식 주입 방지)
+const csvCell = (x) => {
+  const s = String(x ?? '');
+  return `"${(/^[=+\-@\t\r]/.test(s) ? `'${s}` : s).replace(/"/g, '""')}"`;
+};
+
 export function downloadMonthCsv(month, roster, records) {
   const byUid = {};
   records.forEach((r) => ((byUid[r.uid] ??= []).push(r)));
@@ -100,7 +106,7 @@ export function downloadMonthCsv(month, roster, records) {
     const detail = rs.filter((r) => r.status !== 'present').map((r) => `${r.date % 100}일 ${STATUSES[r.status]}${r.reason ? `(${r.reason})` : ''}`).join(' / ');
     return [s.studentId, s.displayName, c('present'), c('late'), c('early'), c('absent'), detail];
   });
-  const csv = [header, ...rows].map((r) => r.map((x) => `"${String(x ?? '').replace(/"/g, '""')}"`).join(',')).join('\r\n');
+  const csv = [header, ...rows].map((r) => r.map(csvCell).join(',')).join('\r\n');
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' }));
   a.download = `attendance-${month}.csv`;

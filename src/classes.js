@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react';
 import {
-  addDoc,
   collection,
   deleteDoc,
   doc,
   onSnapshot,
   query,
   serverTimestamp,
+  setDoc,
   updateDoc,
   where,
   getDocs,
@@ -68,8 +68,10 @@ export function normalizeClassName(name) {
   return name.trim().replace(/\s+/g, ' ');
 }
 
+// 반 ID 는 '내 uid-임의 20자' (보안 규칙이 이 모양만 만들게 함: 지운 남의 반 ID 를 다시 쓰지 못하게)
 export async function createClass(name, teacherUid) {
-  const ref = await addDoc(collection(db, 'classes'), {
+  const ref = doc(db, 'classes', `${teacherUid}-${doc(collection(db, 'classes')).id}`);
+  await setDoc(ref, {
     name: normalizeClassName(name),
     teacherUid,
     createdAt: serverTimestamp(),
