@@ -6,7 +6,7 @@ import { dateInt, fromInput, toInput } from '../attendance';
 import { useAuth } from '../contexts/AuthContext';
 import { useCurrentClass } from '../contexts/ClassContext';
 import ClassGate from '../components/ClassGate';
-import { DAY_NAMES, cellAt, emptyTimetable, nowSlot, resizeTimetable, saveTimetable, useEvents, useTimetable } from '../schedule';
+import { DAY_NAMES, cellAt, emptyTimetable, guessTimeRule, makeTimes, nowSlot, resizeTimetable, saveTimetable, useEvents, useTimetable } from '../schedule';
 import { UpcomingList } from './CalendarPage';
 import MealCard from '../components/MealCard';
 
@@ -48,6 +48,32 @@ function TableView({ tt }) {
   );
 }
 
+// 교시 시간 한 번에 채우기: 1교시 시작, 수업·쉬는 시간, 점심 위치·길이
+function TimeFill({ tt, onFill }) {
+  const [open, setOpen] = useState(false);
+  const [rule, setRule] = useState(() => guessTimeRule(tt.times));
+  const set = (k) => (e) => setRule((r) => ({ ...r, [k]: k === 'start' ? e.target.value : Math.max(0, +e.target.value || 0) }));
+  const preview = makeTimes(rule, tt.periods);
+  if (!open) return <button className="btn small" onClick={() => { setRule(guessTimeRule(tt.times)); setOpen(true); }}><Clock size={15} /> 시간 한 번에 채우기</button>;
+  return (
+    <div className="time-fill">
+      <div className="time-fill-row">
+        <label className="inline-label small">1교시 시작 <input type="time" value={rule.start} onChange={set('start')} aria-label="1교시 시작" /></label>
+        <label className="inline-label small">수업 <input type="number" min={10} max={120} value={rule.len} onChange={set('len')} aria-label="수업 시간(분)" />분</label>
+        <label className="inline-label small">쉬는 시간 <input type="number" min={0} max={60} value={rule.brk} onChange={set('brk')} aria-label="쉬는 시간(분)" />분</label>
+        <label className="inline-label small">점심 <input type="number" min={0} max={tt.periods} value={rule.lunchAfter} onChange={set('lunchAfter')} aria-label="점심 앞 교시" />교시 뒤</label>
+        <label className="inline-label small"><input type="number" min={0} max={120} value={rule.lunchLen} onChange={set('lunchLen')} aria-label="점심 시간(분)" />분</label>
+      </div>
+      <p className="muted small">미리보기: {preview ? preview.map((x, i) => `${i + 1}교시 ${x}`).join(' · ') : '1교시 시작과 수업 시간을 넣어 주세요.'}</p>
+      <div className="row">
+        <button className="btn small primary" disabled={!preview} onClick={() => { onFill(preview); setOpen(false); }}>이대로 채우기</button>
+        <button className="btn small" onClick={() => setOpen(false)}>닫기</button>
+        <span className="muted small">채운 뒤 표에서 한 칸씩 더 고칠 수 있어요. 끝나면 저장을 눌러 주세요.</span>
+      </div>
+    </div>
+  );
+}
+
 function TableEdit({ initial, onSave, onCancel }) {
   const [tt, setTt] = useState(initial);
   const [busy, setBusy] = useState(false);
@@ -71,6 +97,7 @@ function TableEdit({ initial, onSave, onCancel }) {
       <div className="seat-toolbar">
         <label className="inline-label small">교시 <input type="number" min={1} max={10} value={tt.periods}
           onChange={(e) => setTt(resizeTimetable(tt, tt.days, Math.min(10, Math.max(1, +e.target.value || 1))))} aria-label="교시 수" /></label>
+        <TimeFill tt={tt} onFill={(times) => setTt((t) => ({ ...t, times }))} />
         <span className="live-spacer" />
         <button className="btn small" onClick={onCancel}><X size={16} /> 취소</button>
         <button className="btn small primary" onClick={save} disabled={busy}><Save size={16} /> {busy ? '저장 중…' : '저장'}</button>
