@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { CalendarDays, ChevronLeft, ChevronRight, Download, Plus, Trash2, X } from 'lucide-react';
+import { CakeSlice, CalendarDays, ChevronLeft, ChevronRight, Download, Plus, Trash2, X } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { NeisError, fetchSchedule, importSchedule, parseGradeClass, schoolYearRange, useSchoolSettings } from '../neis';
 import { useAuth } from '../contexts/AuthContext';
@@ -9,6 +9,8 @@ import { dateInt, fromInput, toInput } from '../attendance';
 import {
   EVENT_TYPES, createEvent, dday, deleteEvent, monthCells, parts, shortLabel, upcoming, updateEvent, useEvents, weekday,
 } from '../schedule';
+import { DAYS_IN, birthdayIn, monthDay, onDate, shareBirthday, unshareBirthday, useBirthdays, useMyBirthday } from '../birthdays';
+import { useInfoResponses, useMyInfo } from '../infoSurvey';
 
 const typeClass = (t) => `ev-${EVENT_TYPES.indexOf(t)}`;
 
@@ -176,10 +178,94 @@ function NeisSchedulePanel({ onClose }) {
   );
 }
 
+// 학생: 내 생일을 반 친구들에게 알리기 (월·일만, 언제든 그만 알리기)
+function MyBirthdayPanel() {
+  const { user, profile } = useAuth();
+  const { classId } = useCurrentClass();
+  const mine = useMyBirthday(classId, user.uid);
+  const info = useMyInfo(classId, user.uid);
+  const fromSurvey = monthDay(info?.answers?.birth);
+  const [pick, setPick] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  if (mine === undefined) return null;
+  const cur = pick ?? (mine ? { month: mine.month, day: mine.day } : fromSurvey ?? { month: 1, day: 1 });
+  const setMonth = (month) => setPick({ month, day: Math.min(cur.day, DAYS_IN[month - 1]) });
+  const run = async (fn) => {
+    setBusy(true);
+    setErr('');
+    try {
+      await fn();
+      setPick(null);
+    } catch (e) {
+      setErr(`실패: ${e.code ?? e.message}`);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const changed = !mine || mine.month !== cur.month || mine.day !== cur.day;
+  return (
+    <section className="panel stack">
+      <h2><CakeSlice size={18} className="h-icon" /> 내 생일 알리기</h2>
+      <p className="muted small">
+        {mine ? `반 친구들 달력에 ${mine.month}월 ${mine.day}일로 보이고 있어요.` : '알리면 우리 반 친구들과 선생님 달력에 내 이름과 생일(월·일)이 보여요. 태어난 해는 안 보여요.'}
+      </p>
+      <div className="row">
+        <label className="grow">월
+          <select value={cur.month} onChange={(e) => setMonth(+e.target.value)}>{DAYS_IN.map((_, i) => <option key={i} value={i + 1}>{i + 1}월</option>)}</select>
+        </label>
+        <label className="grow">일
+          <select value={cur.day} onChange={(e) => setPick({ ...cur, day: +e.target.value })}>
+            {Array.from({ length: DAYS_IN[cur.month - 1] }, (_, i) => <option key={i} value={i + 1}>{i + 1}일</option>)}
+          </select>
+        </label>
+      </div>
+      {err && <p className="error">{err}</p>}
+      <div className="row">
+        {changed && <button className="btn primary" disabled={busy} onClick={() => run(() => shareBirthday(classId, user.uid, profile, cur))}>{mine ? '바꾸기' : '친구들에게 알리기'}</button>}
+        {mine && <button className="btn" disabled={busy} onClick={() => run(() => unshareBirthday(`${classId}_${user.uid}`))}>그만 알리기</button>}
+      </div>
+    </section>
+  );
+}
+
+function BirthdayDetail({ b, year, onClose }) {
+  const { isTeacher } = useAuth();
+  const remove = async () => {
+    if (!confirm(`${b.name} 학생의 생일을 달력에서 내릴까요?`)) return;
+    await unshareBirthday(b.id);
+    onClose();
+  };
+  return (
+    <div className="stack ev-form">
+      <div className="panel-head">
+        <h2>🎂 {b.name} 생일</h2>
+        <button className="icon-btn" onClick={onClose} title="닫기"><X size={18} /></button>
+      </div>
+      <p className="muted">{shortLabel(birthdayIn(year, b))} · {dday(birthdayIn(year, b))}</p>
+      {isTeacher && (b.shared
+        ? <><p className="muted small">학생이 스스로 알린 생일이라 반 친구들에게도 보여요.</p>
+          <div><button className="btn small danger" onClick={remove}><Trash2 size={14} /> 달력에서 내리기</button></div></>
+        : <p className="muted small"><span className="tag">나만 보기</span> 기초 조사 생년월일이에요. 학생이 직접 알리기 전에는 선생님만 볼 수 있어요.</p>)}
+    </div>
+  );
+}
+
 function Calendar() {
   const { isTeacher } = useAuth();
   const { classId } = useCurrentClass();
   const { events } = useEvents(classId);
+  const shared = useBirthdays(classId);
+  const responses = useInfoResponses(classId, isTeacher);
+  // 담임에게는 기초 조사 생년월일도 '나만 보기'로 (학생이 알린 생일이 먼저)
+  const birthdays = [
+    ...shared.map((b) => ({ ...b, shared: true })),
+    ...responses.filter((r) => !shared.some((b) => b.uid === r.uid)).map((r) => {
+      const md = monthDay(r.answers?.birth);
+      return md && { id: r.id, uid: r.uid, name: r.name, ...md, shared: false };
+    }).filter(Boolean),
+  ].sort((a, b) => a.month - b.month || a.day - b.day || (a.name > b.name ? 1 : -1));
+  const monthBirthdays = birthdays.filter((b) => b.month === m);
   const today = dateInt();
   const [[y, m], setYm] = useState(() => parts(today).slice(0, 2));
   const [open, setOpen] = useState(null); // { mode: 'new'|'edit'|'view', ev }
@@ -207,22 +293,28 @@ function Calendar() {
             </div>
           )}
         </div>
-        <div className="cal-legend">{EVENT_TYPES.map((t) => <span key={t}><span className={`ev-dot ${typeClass(t)}`} /> {t}</span>)}</div>
+        <div className="cal-legend">{EVENT_TYPES.map((t) => <span key={t}><span className={`ev-dot ${typeClass(t)}`} /> {t}</span>)}{birthdays.length > 0 && <span>🎂 생일</span>}</div>
         <div className="cal-grid">
           {'일월화수목금토'.split('').map((d, i) => <div key={d} className={`cal-head ${i === 0 ? 'sun' : i === 6 ? 'sat' : ''}`}>{d}</div>)}
           {cells.map((d) => {
             const [, mm, dd] = parts(d);
             const evs = on(d);
+            const bds = onDate(birthdays, d);
+            const room = Math.max(0, 3 - bds.length);
             return (
               <div key={d} className={`cal-cell ${mm !== m ? 'other' : ''} ${d === today ? 'today' : ''} ${isTeacher ? 'clickable' : ''}`}
                 onClick={() => isTeacher && setOpen({ mode: 'new', ev: { date: d } })} role={isTeacher ? 'button' : undefined}
                 aria-label={isTeacher ? `${mm}월 ${dd}일에 일정 추가` : undefined}>
                 <span className={`cal-day ${['sun', '', '', '', '', '', 'sat'][weekday(d)]}`}>{dd}</span>
-                {evs.slice(0, 3).map((e) => (
+                {bds.map((b) => (
+                  <button key={`b-${b.id}`} className={`cal-ev cal-bd ${b.shared ? '' : 'private'}`} title={`${b.name} 생일${b.shared ? '' : ' (나만 보기)'}`}
+                    onClick={(ev) => { ev.stopPropagation(); setOpen({ mode: 'birthday', b, year: parts(d)[0] }); }}>🎂 {b.name}</button>
+                ))}
+                {evs.slice(0, room).map((e) => (
                   <button key={e.id} className={`cal-ev ${typeClass(e.type)}`} title={e.title}
                     onClick={(ev) => { ev.stopPropagation(); setOpen({ mode: isTeacher ? 'edit' : 'view', ev: e }); }}>{e.title}</button>
                 ))}
-                {evs.length > 3 && <span className="muted small">+{evs.length - 3}</span>}
+                {evs.length > room && <span className="muted small">+{evs.length - room}</span>}
               </div>
             );
           })}
@@ -231,7 +323,9 @@ function Calendar() {
       <div className="cal-side">
         {open && (
           <section className="panel">
-            {open.mode === 'neis' ? <NeisSchedulePanel onClose={() => setOpen(null)} /> : open.mode === 'view' ? <EventDetail ev={open.ev} onClose={() => setOpen(null)} /> : (
+            {open.mode === 'neis' ? <NeisSchedulePanel onClose={() => setOpen(null)} /> : open.mode === 'birthday' ? (
+              <BirthdayDetail b={open.b} year={open.year} onClose={() => setOpen(null)} />
+            ) : open.mode === 'view' ? <EventDetail ev={open.ev} onClose={() => setOpen(null)} /> : (
               <EventForm key={open.ev.id ?? `new-${open.ev.date}`} initial={open.ev} onClose={() => setOpen(null)} />
             )}
           </section>
@@ -240,6 +334,21 @@ function Calendar() {
           <h2><CalendarDays size={18} className="h-icon" /> 다가오는 일정</h2>
           <UpcomingList events={events} days={30} limit={12} />
         </section>
+        {monthBirthdays.length > 0 && (
+          <section className="panel">
+            <h2><CakeSlice size={18} className="h-icon" /> {m}월 생일</h2>
+            <ul className="up-list">
+              {monthBirthdays.map((b) => (
+                <li key={b.id}>
+                  <span>🎂</span>
+                  <span className="grow">{b.name}{!b.shared && <span className="tag">나만 보기</span>}</span>
+                  <span className="muted small">{shortLabel(birthdayIn(y, b))}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+        {!isTeacher && <MyBirthdayPanel />}
       </div>
     </div>
   );

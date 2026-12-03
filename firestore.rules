@@ -634,6 +634,28 @@ service cloud.firestore {
       allow delete: if ownsClass(resource.data.classId);
     }
 
+    // 생일: 문서 이름 '반_학생'. 학생이 스스로 알리기로 한 월·일만(태어난 해 없음).
+    // 학생은 자기 것만 쓰고 지움, 같은 반 학생과 담임이 봄, 담임은 지울 수 있음
+    match /birthdays/{birthdayId} {
+      function validBirthday() {
+        let d = request.resource.data;
+        return d.keys().hasOnly(['classId', 'uid', 'name', 'studentId', 'month', 'day', 'updatedAt'])
+          && birthdayId == d.classId + '_' + request.auth.uid
+          && d.uid == request.auth.uid
+          && inClass(d.classId)
+          && isMyName(d)
+          && d.month is int && d.month >= 1 && d.month <= 12
+          && d.day is int && d.day >= 1
+          && d.day <= [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][d.month - 1]
+          && d.updatedAt == request.time;
+      }
+      allow get: if (signedIn() && birthdayId.split('_')[1] == request.auth.uid)
+        || (resource != null && (ownsClass(resource.data.classId) || inClass(resource.data.classId)));
+      allow list: if ownsClass(resource.data.classId) || inClass(resource.data.classId);
+      allow create, update: if signedIn() && !isTeacher() && validBirthday();
+      allow delete: if (signedIn() && resource.data.uid == request.auth.uid) || ownsClass(resource.data.classId);
+    }
+
     // 시간표: 반마다 하나
     match /timetables/{classId} {
       allow read: if ownsClass(classId) || inClass(classId);
