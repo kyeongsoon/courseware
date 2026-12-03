@@ -10,6 +10,7 @@ import {
   DEFAULT_INTRO, MAX_LEN, TEMPLATE, TYPES, answerText, deleteAllInfo, downloadExcel, missingRequired, newFieldId, questions,
   saveForm, setFormOpen, submitInfo, useInfoForm, useInfoResponses, useMyInfo,
 } from '../infoSurvey';
+import { deleteClassBirthdays } from '../birthdays';
 
 // ── 문항 하나 (학생이 쓰는 칸) ──
 function FieldInput({ q, value, onChange, readOnly }) {
@@ -250,10 +251,11 @@ function TeacherInfo() {
         <b>학년 말 파기</b>
         <p className="muted small">개인정보라 학년이 끝나면 지우는 게 원칙이에요. 엑셀로 필요한 것을 받아 둔 뒤 지우세요.</p>
         <button className="btn small danger" onClick={async () => {
-          if (!confirm(`'${form.title}'과 학생 응답 ${responses.length}개를 모두 지울까요? 되돌릴 수 없어요.`)) return;
+          if (!confirm(`'${form.title}'과 학생 응답 ${responses.length}개, 학급 달력에 알린 생일까지 모두 지울까요? 되돌릴 수 없어요.`)) return;
           const n = await deleteAllInfo(classId);
-          setMsg(`조사와 응답 ${n}개를 지웠어요.`);
-        }}><Trash2 size={14} /> 조사와 응답 모두 지우기</button>
+          const b = await deleteClassBirthdays(classId);
+          setMsg(`조사와 응답 ${n}개${b ? `, 생일 ${b}개` : ''}를 지웠어요.`);
+        }}><Trash2 size={14} /> 조사·응답·생일 모두 지우기</button>
       </div>
     </section>
   );

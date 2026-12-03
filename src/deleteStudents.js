@@ -4,7 +4,7 @@ import { auth, db, functions } from './firebase';
 
 /**
  * 교사가 학생 계정 삭제
- * 1) 학생 기록 지우기: 기초 조사 응답, 출결, 알림 읽음, 설문 응답, 상담, 자리표의 자리, 교우관계 응답·관찰 기록
+ * 1) 학생 기록 지우기: 기초 조사 응답, 생일, 출결, 알림 읽음, 설문 응답, 상담, 자리표의 자리, 교우관계 응답·관찰 기록
  * 2-a) 서버 기능(Cloud Functions, Blaze 요금제)을 켰으면: 로그인 계정과 users 문서까지 완전히 삭제
  * 2-b) 무료 요금제: users 문서를 '삭제됨'으로 바꾸고 반·이름을 지움 → 로그인해도 아무것도 못 함.
  *      로그인 계정은 남으므로 같은 학번을 다시 쓰려면 Firebase 콘솔 Authentication 에서 지워야 함
@@ -45,6 +45,8 @@ async function removeRecords(uid, shared) {
   await deleteInMyClasses(shared, 'attendance', 'uid', uid);
   // 기초 조사 응답 (개인정보)
   await Promise.all(shared.classIds.map((c) => deleteDoc(doc(db, 'infoResponses', `${c}_${uid}`)).catch(() => {})));
+  // 달력에 알린 생일
+  await Promise.all(shared.classIds.map((c) => deleteDoc(doc(db, 'birthdays', `${c}_${uid}`)).catch(() => {})));
   // 상담: 글 상담의 이어진 글까지
   for (const c of shared.classIds) {
     const snap = await getDocs(query(collection(db, 'counsel'), where('classId', '==', c), where('studentUid', '==', uid)));
